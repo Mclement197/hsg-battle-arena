@@ -1,0 +1,202 @@
+{
+  "date": "2026-12-04",
+  "origin": "https://afp.mclement.ch/usage",
+  "sourceCommit": "d8711b0b3a506013212d3a3bd6d52c746b326759",
+  "causes": [
+    "Web server retained older preloaded modules and assets while collector/observer were current.",
+    "Malformed optional installation inventory could reject valid authoritative totals.",
+    "A stale eight-agent public projection limit rejected nine approved agents."
+  ],
+  "deployment": {
+    "webRestartedAt": "2026-12-04T10:57:00Z",
+    "onlyUsageServiceRestarted": true,
+    "gatewayRestarted": false,
+    "observerReloaded": false,
+    "historyReset": false,
+    "baseUnitAndPathDropInPreserved": true,
+    "parentNodeHeapMiB": 128,
+    "memoryMaxMiB": 512,
+    "memorySwapMaxBytes": 0,
+    "restartsAfterRelease": 0,
+    "observedMemoryPeakBytes": 147025920,
+    "memoryEvents": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    }
+  },
+  "verification": {
+    "automated": {
+      "passed": 284,
+      "failed": 0,
+      "skipped": 0,
+      "alsoPassedInCleanMainBasedCheckout": true,
+      "cleanCheckoutPrerequisite": "Existing reviewed offline Graft runtime copied into ignored .local/graft; no install or provider call."
+    },
+    "sourceBrowser": {
+      "passed": 39,
+      "failed": 0,
+      "fixture": "Synthetic v4 readability fixture, not production data."
+    },
+    "publicBrowser": {
+      "passed": 32,
+      "failed": 0,
+      "consoleErrors": 0,
+      "assetErrors": 0,
+      "desktopAndMobileScreenshotsInspected": true
+    },
+    "freshAnonymousDesktopAndMobile": {
+      "skillsRows": 146,
+      "search": "diagnosing-bugs",
+      "searchResults": 1,
+      "noMatchAndClearRecovery": true
+    },
+    "concurrentAnonymous": {
+      "requests": 6,
+      "httpStatuses": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "retryAfterPresent": false
+    },
+    "localAndPublicSkillsReleaseSmoke": "passed",
+    "staticAssetsMatchSource": true,
+    "staticAssetSha256": {
+      "index.html": "21ab479384d11b84ae1fadad2e0fb1e74cd3e265f3e219ce536753926e44f54b",
+      "app.js": "51b2bec377e18db9fa753b23dbecea01289f8ba03651fa62bf9c062cef24fea4",
+      "styles.css": "bd06746ee42c888ca925dc04b476863af4e9c5f5f60a325957279b3d00ba1253",
+      "favicon.svg": "b926a8d67ad4dd84b999500abdc5aed5ea9b5a9a25c0d471bde52b947add6796",
+      "graft-refresh.js": "5e042b5d923f18b35d6e1c26063946a17383294fc97bc319f0af765f307059fa"
+    }
+  },
+  "publicSample": {
+    "generatedAt": "2026-12-04T10:58:16.183Z",
+    "liveStatus": "ok",
+    "distinctSkills": 146,
+    "catalogRows": 1274,
+    "catalogAgents": [
+      {
+        "agentId": "dev-builder",
+        "status": "available"
+      },
+      {
+        "agentId": "dev-content",
+        "status": "available"
+      },
+      {
+        "agentId": "dev-qa",
+        "status": "available"
+      },
+      {
+        "agentId": "dev-review",
+        "status": "available"
+      },
+      {
+        "agentId": "dev-scout",
+        "status": "available"
+      },
+      {
+        "agentId": "dev-security",
+        "status": "available"
+      },
+      {
+        "agentId": "dev-ui",
+        "status": "available"
+      },
+      {
+        "agentId": "game-sound-designer",
+        "status": "available"
+      },
+      {
+        "agentId": "main",
+        "status": "available"
+      }
+    ],
+    "unreviewedSkillDescriptorsOmitted": 1,
+    "agentAttributionRows": 9,
+    "skillReads": [
+      {
+        "name": "diagnosing-bugs",
+        "count": 3
+      },
+      {
+        "name": "graft",
+        "count": 3
+      },
+      {
+        "name": "browser-automation",
+        "count": 2
+      },
+      {
+        "name": "code-review",
+        "count": 1
+      }
+    ],
+    "agentDaily": [
+      {
+        "name": "browser-automation",
+        "date": "2026-12-04",
+        "agentId": "dev-qa",
+        "count": 1
+      },
+      {
+        "name": "browser-automation",
+        "date": "2026-12-04",
+        "agentId": "main",
+        "count": 1
+      },
+      {
+        "name": "code-review",
+        "date": "2026-12-04",
+        "agentId": "dev-review",
+        "count": 1
+      },
+      {
+        "name": "diagnosing-bugs",
+        "date": "2026-12-04",
+        "agentId": "dev-builder",
+        "count": 1
+      },
+      {
+        "name": "diagnosing-bugs",
+        "date": "2026-12-04",
+        "agentId": "dev-qa",
+        "count": 1
+      },
+      {
+        "name": "diagnosing-bugs",
+        "date": "2026-12-04",
+        "agentId": "main",
+        "count": 1
+      },
+      {
+        "name": "graft",
+        "date": "2026-12-04",
+        "agentId": "dev-qa",
+        "count": 1
+      },
+      {
+        "name": "graft",
+        "date": "2026-12-04",
+        "agentId": "main",
+        "count": 2
+      }
+    ],
+    "activationStartedAt": "2026-12-03T17:52:42.704Z",
+    "heartbeatFreshness": "fresh"
+  },
+  "limitations": [
+    "The original intermittent friend-specific full-page failure was not reproduced; bounded anonymous checks passed.",
+    "Skill counts are prospective best-effort successful instruction reads, not completed workflows or lifetime history.",
+    "The capacity test and six-client probe do not prove unlimited traffic capacity.",
+    "Installation skill/agent attribution is displayed inline; scoped-only detail panels are not an installation navigation contract."
+  ]
+}

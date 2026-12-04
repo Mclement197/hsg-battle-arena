@@ -2,6 +2,19 @@
 
 A public, read-only, responsive AI usage dashboard at **https://afp.mclement.ch/usage**. This is a separate utility, not the HSG battle game.
 
+## Current release — 2026-12-04
+
+The Skills repair is deployed and [source commit d8711b0](https://github.com/Mclement197/hsg-battle-arena/commit/d8711b0b3a506013212d3a3bd6d52c746b326759) is on GitHub main. The collector and observer had already advanced, but the web service was still serving older preloaded code/assets. The release also fixes optional inventory validation rejecting valid totals and the old eight-agent attribution limit.
+
+- Anonymous public verification: **146 distinct skills**, **1,274 per-agent catalog rows** across **all nine reviewed configured agents**, genuine instruction-read counts and dated agent attribution. One unreviewed descriptor remains intentionally omitted.
+- **284/284 automated tests**, repeated in a clean main-based checkout; **32/32 real public browser checks**, no asset/console errors. Fresh desktop/mobile Skills searches and empty-result recovery passed. Six concurrent anonymous requests all returned 200. The separate **39/39 local browser checks used a synthetic readability fixture**, not production observations.
+- Restarted only the usage web service at **11:57 CET** after refreshing the existing collector. Its merged resource override uses the reviewed **512-MiB cgroup / no swap / 128-MiB parent heap** combination, preserving the original unit and PATH drop-in. No Gateway/plugin restart, ledger reset, observation-scope or infrastructure change. Bounded post-release memory events remained zero and no automatic service restart occurred.
+- Existing installation observation was already active from **2026-12-03T17:52:42.704Z**. Counts remain incomplete, prospective successful instruction reads—not lifetime use or completed workflows.
+
+The friends’ original intermittent full-page failure was not reproduced; current bounded anonymous access checks passed. Reload already-open tabs to load the new frontend. Installation skill/agent attribution is displayed inline; scoped-only detail panels are not an installation route contract. Older dated activation and deployment sections below are historical, not the current state.
+
+See [sanitized release evidence](evidence/2026-12-04-skills-release.json) and the [repeatable release checklist](RELEASING.md).
+
 ## What it shows
 
 - Authoritative installation-wide daily tokens and reported cost from `usage.cost`, updated after completed responses (not a streamed token counter).
@@ -269,6 +282,8 @@ Expect health 200 and anonymous usage 200 after collection. `node scripts/smoke.
 Before launch, also verify anonymous data access, public HTTPS, phone/laptop layouts, keyboard controls, and browser errors. Source tests alone do not prove deployed browser behavior.
 
 ### Skill and agent count charts
+
+The count-based run and drill-down behavior in this section describes **scoped snapshots**. Installation mode instead uses the installed inventory and inline dated skill/agent attribution described above.
 
 Overview and the Skills/Agents pages include ranked count bars (top 8), accessible tables (all observed entities), and links to filtered daily detail. Today/7/30 days use Zurich calendar dates intersected with snapshot coverage; query parameters preserve dates through details, refresh and Back/Forward. Model filters intentionally do not apply to these counts.
 
