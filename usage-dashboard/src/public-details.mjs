@@ -52,7 +52,7 @@ const coverageFields = { agents: availability, skills: availability, tasks: avai
 
 export function publicRootDetails(value) {
   const output = {};
-  for (const [key, max, fields] of [['agents', 100, agentFields], ['agentDaily', 6000, agentDailyFields], ['skillCatalog', 1000, skillFields], ['tasks', 200, taskFields], ['skillDaily', 6000, skillDailyFields], ['agentRunDaily', 6000, agentRunDailyFields]]) {
+  for (const [key, max, fields] of [['agents', 100, agentFields], ['agentDaily', 6000, agentDailyFields], ['skillCatalog', 2000, skillFields], ['tasks', 200, taskFields], ['skillDaily', 6000, skillDailyFields], ['agentRunDaily', 6000, agentRunDailyFields]]) {
     if (!own(value, key)) continue;
     if (value[key] === null) { output[key] = null; continue; }
     require(Array.isArray(value[key]) && value[key].length <= max);

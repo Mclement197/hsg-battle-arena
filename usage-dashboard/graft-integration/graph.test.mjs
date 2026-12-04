@@ -24,7 +24,7 @@ test('public graph contains only validated relative structural metadata', () => 
     readdirSync(new URL(dir + '/', root)).filter(file => /\.(mjs|js)$/.test(file)).map(file => 'usage-dashboard/' + dir + '/' + file)).sort();
   assert.deepEqual(graph.nodes.filter(row => row.kind === 'file').map(row => row.path).sort(), code);
   assert.equal(graph.meta.fileCount, code.length);
-  assert.match(graph.meta.scope, /implemented code is usage-dashboard only/);
+  assert.match(graph.meta.scope, /usage-dashboard JavaScript source/);
 });
 test('official Graft export inlines only the sanitized graph and exposes native Code/Outline tabs', () => {
   const html = readFileSync(new URL('./viewer/index.html', import.meta.url), 'utf8');

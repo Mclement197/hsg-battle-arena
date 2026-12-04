@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFile } from 'node:fs/promises';
+const source=await readFile(new URL('../public/graft-refresh.js',import.meta.url),'utf8');
+test('Graft client keeps last viewer on loading/error, changes iframe on revision, and pauses hidden pages',async()=>{
+  const page={hidden:false},status={},full={},frame={};let url='/usage/graft/viewer/index.html',loads=0;
+  Object.defineProperty(frame,'src',{get:()=>url,set:value=>{url=value;loads++;}});
+  const elements={'graft-page':page,'graft-frame':frame,'graft-status':status,'graft-fullscreen':full};
+  let next={status:'loading',revision:null,generatedAt:null},timer,observe,calls=0,fail=false;
+  const events={};
+  const document={hidden:false,getElementById:id=>elements[id],addEventListener:(name,fn)=>events[name]=fn};
+  vm.runInNewContext(source,{document,MutationObserver:class{constructor(fn){observe=fn;}observe(){}},setTimeout:fn=>timer=fn,clearTimeout:()=>{timer=null;},AbortSignal:{timeout:()=>null},fetch:async()=>{calls++;if(fail)throw Error('offline');return {ok:true,json:async()=>next};}});
+  const settle=async()=>{for(let i=0;i<6;i++)await Promise.resolve();};await settle();
+  assert.match(status.textContent,/Updating/);assert.equal(loads,0);
+  next={status:'ready',revision:'a'.repeat(64),generatedAt:'2026-10-18T09:00:00.000Z'};await timer();await settle();
+  assert.equal(loads,1);assert.ok(frame.src.endsWith(next.revision));assert.equal(full.href,frame.src);
+  await timer();await settle();assert.equal(loads,1,'unchanged revision does not reset force layout');
+  next={...next,status:'refreshing'};await timer();assert.equal(loads,1);assert.match(status.textContent,/Previous graph retained/);
+  fail=true;await timer();assert.equal(loads,1);assert.match(status.textContent,/unavailable/);
+  fail=false;next={...next,status:'ready',revision:'b'.repeat(64)};await timer();assert.equal(loads,2);
+  page.hidden=true;observe();const before=calls;assert.equal(timer,null);document.hidden=true;events.visibilitychange();assert.equal(calls,before);
+  document.hidden=false;page.hidden=false;observe();await settle();assert.equal(calls,before+1);
+});

@@ -32,6 +32,10 @@
     "dev-security": {
       "name": "Security Engineer",
       "role": "Reviews security-sensitive behavior and helps address vulnerabilities."
+    },
+    "game-sound-designer": {
+      "name": "Game Sound Designer",
+      "role": "Creates and verifies original game music and sound effects."
     }
   },
   "skills": {
@@ -46,6 +50,10 @@
     "agent-reach": {
       "descriptionHash": "98a9492bd087c54137ce93051b3d0df85fa0a5a60e77803b6786415c28eb5d07",
       "description": "Find information on the web and supported social, video, developer, career and finance platforms. Routes read-only research to available APIs and command-line integrations; does not publish posts or comments."
+    },
+    "ai-music": {
+      "descriptionHash": "cda498c0b167780972e27a7fc0baf6f1329bbc97465eb744e8c91e726780142a",
+      "description": "Retired RunComfy music skill, removed on 2026-12-01 and replaced by songwriting-and-ai-music. This reviewed name is retained for genuine historical instruction-read attribution, not as an installed capability. External generation charges are not tracked by OpenClaw token accounting."
     },
     "apple-notes": {
       "descriptionHash": "851a5d8aae24df3a0cc5af9b63aa5d83f47a1a16f87f4b0809f09d1a70f88c35",
@@ -479,6 +487,10 @@
       "descriptionHash": "2875d21736d42fbd810ab212e144d9689885205fbe57568a43655652a718b2ec",
       "description": "Generate spectrograms and feature-panel visualizations from audio with the songsee CLI."
     },
+    "songwriting-and-ai-music": {
+      "descriptionHash": "a7593ce89941647ff7f55d1892af67d07dff53a94d2137ce0079b7210abff939",
+      "description": "Guides song structure, lyrics, rhyme, dynamics and Suno style prompts. Instruction-only: it installs no audio generator, API integration or credentials. Suno generation requires separate service access; optional local generators require separate installation and hardware. External generation charges are not tracked by OpenClaw token accounting."
+    },
     "sonoscli": {
       "descriptionHash": "33ceaca48663ee531b595f387d654d1e643b98c0c1cc73751c614b92eafc34de",
       "description": "Control Sonos speakers (discover/status/play/volume/group)."
@@ -582,6 +594,38 @@
     "xurl": {
       "descriptionHash": "53315a35949a4063360e60c50a04ee0d000674bbb8d16c39df541536151fe5d4",
       "description": "xurl CLI for authenticated X posts, replies, reads/search, DMs, media upload, followers, auth status, or raw v2 API calls."
+    },
+    "egm-bootstrap": {
+      "descriptionHash": "499d1d1410e76b41792123a5603b1c3af0865da9c2b4e50e89db8a626fa28fde",
+      "description": "Creates repository directory documentation for the Elephant–Goldfish review workflow."
+    },
+    "egm-brainstorm": {
+      "descriptionHash": "75c5bb0170b730cd46c24b14edef6e60c98dec2807a95631b50a896eb64bf395",
+      "description": "Clarifies ideas and requirements into structured hypotheses for design review."
+    },
+    "egm-draft": {
+      "descriptionHash": "0a4c6ddb2eda923e5e82567509cfda73f3857db97c1301d5f672405566edbeba",
+      "description": "Drafts a design document from agreed requirements and a concepts brief."
+    },
+    "egm-drift-report": {
+      "descriptionHash": "a893f0ef2ac282debdeb5cf668648f997490e436d66e7ea45fc8e0e47b18c358",
+      "description": "Checks design documents and repository documentation for drift from implementation."
+    },
+    "egm-resolve": {
+      "descriptionHash": "fc9181353bfe69b54fa1c2bf62f0300da9decae4e66d2a0205ead02406083b76",
+      "description": "Works through review findings with explicit human approval checkpoints."
+    },
+    "egm-review": {
+      "descriptionHash": "8f90fb853ff4d86a5d3ce04cd7467a57cb82dbf4ea632f2cfe052fa081572908",
+      "description": "Coordinates staged independent reviews of design documents."
+    },
+    "egm-review-loop": {
+      "descriptionHash": "6fdc051d336b5349e12581ef1bc7897ae2a4c3ba5e0830046214d94b210eca64",
+      "description": "Runs an iterative independent document review and approved revision workflow."
+    },
+    "local-audio-preview": {
+      "descriptionHash": "353b4dd9bdef9d285a18774c5dec8af444f908739be38a9faf8490d1f592e025",
+      "description": "Creates and verifies local music or sound previews before integration."
     }
   },
   "tasks": {

@@ -1,16 +1,18 @@
 [Unit]
-Description=AFP private AI usage dashboard
+Description=AFP public read-only AI usage dashboard
 
 [Service]
 Type=simple
 WorkingDirectory=%h/hsg-battle-arena/usage-dashboard
-ExecStart=/usr/bin/node %h/hsg-battle-arena/usage-dashboard/src/server.mjs
+ExecStart=/usr/bin/node --max-old-space-size=128 %h/hsg-battle-arena/usage-dashboard/src/server.mjs
 Environment=AFP_USAGE_CONFIG=%h/.config/afp-usage/config.json
 Restart=on-failure
 RestartSec=5
 UMask=0077
 NoNewPrivileges=true
-MemoryMax=256M
+# Budget includes the Node server, serialized reporting CLI and Graft worker.
+MemoryMax=512M
+MemorySwapMax=0
 
 [Install]
 WantedBy=default.target

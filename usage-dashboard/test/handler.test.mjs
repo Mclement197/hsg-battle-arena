@@ -127,7 +127,11 @@ test('official self-contained Graft iframe receives exact script hashes and same
   assert.doesNotMatch(html,/<(?:link|img|iframe)\b[^>]*(?:src|href)=/i);
   assert.match(html,/window\.__GRAFT_DATA__/);assert.match(html,/style=/);
   const path='/graft/viewer/index.html';const assets={[path]:{body:html,type:'text/html; charset=utf-8'}};
-  const result=await handle(req(path),env,assets);assert.equal(result.status,200);assert.equal(await result.text(),html);
+  const result=await handle(req(path),env,assets);assert.equal(result.status,200);
+  const served=await result.text();assert.match(served, /aria-label="Home — AFP project hub"/);
+  assert.deepEqual([...served.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].map(m=>m[2]), scripts.map(m=>m[2]));
+  for (const [,style] of served.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi))
+    assert.ok(result.headers.get('content-security-policy').includes(createHash('sha256').update(style).digest('base64')));
   const csp=result.headers.get('content-security-policy');
   const scriptPolicy=csp.split(';').find(part=>part.trim().startsWith('script-src ')).trim();
   const expected=scripts.map(match=>"'sha256-"+createHash('sha256').update(match[2]).digest('base64')+"'");
@@ -164,4 +168,19 @@ test('viewer preloading is an exact asset allowlist, never a directory or privat
   }
   assert.equal((await handle(req(path,{method:'POST',body:'{}'}),env,assets)).status,405);
   assert.equal((await handle(new Request('https://unapproved.mclement.ch/usage'+path),env,assets)).status,421);
+});
+
+test('full-size Graft navigation survives regenerated exports and has matching CSP', async () => {
+  const path='/graft/viewer/index.html';
+  for (const generation of ['first', 'rebuilt']) {
+    const html='<html><head><style>.appbar{display:flex}</style></head><body><header class="appbar">'+generation+'</header><script>const safe=true;</script></body></html>';
+    const r=await handle(req(path),env,{[path]:{body:html,type:'text/html'}});
+    const served=await r.text();
+    assert.match(served, /<header class="appbar">\s*<a class="dashboard-home" href="https:\/\/afp\.mclement\.ch\/" aria-label="Home — AFP project hub" target="_top">Home<\/a>/);
+    assert.match(r.headers.get('content-security-policy'), /connect-src 'none'/);
+    const {createHash}=await import('node:crypto');
+    for (const [,style] of served.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g))
+      assert.ok(r.headers.get('content-security-policy').includes(createHash('sha256').update(style).digest('base64')));
+    assert.equal(await (await handle(req(path,{method:'HEAD'}),env,{[path]:{body:html,type:'text/html'}})).text(),'');
+  }
 });

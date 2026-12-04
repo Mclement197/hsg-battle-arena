@@ -1,0 +1,26 @@
+{
+  "name": "AFP Usage",
+  "mode": "operate",
+  "inherits": "AFP hub and HSG Battle Arena",
+  "colors": {
+    "forestBlack": "#031910",
+    "panel": "#092b20",
+    "emerald": "#39eea1",
+    "ink": "#f0fff7",
+    "muted": "#b1cebf",
+    "border": "#3d6957"
+  },
+  "typography": {
+    "body": "Barlow 400/700",
+    "display": "Barlow Condensed 800 italic uppercase"
+  },
+  "shape": {
+    "cornerRadius": 0,
+    "border": "1px solid #3d6957"
+  },
+  "layout": {
+    "maxWidth": "1500px",
+    "phoneNav": "six labeled destinations",
+    "tables": "contained horizontal overflow"
+  }
+}

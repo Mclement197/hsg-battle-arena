@@ -1,9 +1,13 @@
 import { BUCKETS, fail, count, numeric, inRange } from './telemetry.mjs';
+import { installationDetails, installationDetailParams, unavailableInstallationDetails } from './installation-details.mjs';
+
+import { collectInstallationCatalog } from './installation-catalog.mjs';
+import { readInstallationSkills } from './installation-skills.mjs';
 
 export const INSTALLATION_LABEL = 'Entire OpenClaw installation · all configured agents · retained partial history';
 const MAX_CACHE_AGE = 15 * 60 * 1000;
 
-// usage.cost is the supported aggregate-only authority; never discover human sessions here.
+// usage.cost remains authoritative; optional aggregate dimensions never replace these totals.
 export function installationSnapshot(report, range, now) {
   if (!report || !Array.isArray(report.daily) || report.daily.length > 366 || !report.totals ||
       !Number.isFinite(report.updatedAt) || report.updatedAt > now.getTime() ||
@@ -43,22 +47,33 @@ export function installationSnapshot(report, range, now) {
     source: { method: 'usage.cost', status: cache.status, reportUpdatedAt: new Date(report.updatedAt).toISOString(),
       // Gateway merges refreshedAt with MAX across agents; this is not a complete-history watermark.
       refreshedAt: Number.isFinite(cache.refreshedAt) && cache.refreshedAt >= 0 && cache.refreshedAt <= now.getTime() ? new Date(cache.refreshedAt).toISOString() : null },
-    range: { ...range }, daily, skills: [], requests: [],
+    range: { ...range }, daily, skills: [], requests: [], installationDetails: unavailableInstallationDetails(),
     agents: null, agentDaily: null, tasks: null, skillCatalog: null, skillDaily: null, agentRunDaily: null,
     coverage: { sessions: null,
       notes: ['Supported Gateway-wide usage.cost totals across all configured agents and retained usage history, including chat, delegation and background work; not a complete lifetime archive.',
-        'Model, agent, session, request and skill attribution are unavailable from this aggregate-only source.',
+        'Optional aggregate details have independent coverage and clocks; they never replace installation totals.',
         ...(unknownBreakdown ? ['Token breakdown is unavailable where component buckets do not fully explain the authoritative provider total.'] : []),
         ...(cache.status === 'fresh' ? [] : ['Usage is refreshing; these verified cached totals may omit very recent activity.'])],
       skillMetric: 'Unavailable in installation aggregate-only mode.', historyMetric: 'No chat history or individual activity is collected.' }
   };
 }
 
-export async function collectInstallation(config, { rpc, clock, range, writeAllowlist }) {
+export async function collectInstallation(config, { rpc, catalogRpc = rpc, clock, range, writeAllowlist, readSkills = readInstallationSkills }) {
   // Do not fall back to scoped/session reports or a different credential on authorization failure.
   const report = await rpc('usage.cost', { startDate: range.start, endDate: range.end,
     mode: 'specific', timeZone: range.timeZone, agentScope: 'all' });
   const snapshot = installationSnapshot(report, range, clock());
-  if (config.allowlistPath) await writeAllowlist(config.allowlistPath, []);
+  try { snapshot.installationDetails = installationDetails(await rpc('sessions.usage', installationDetailParams(range)), snapshot, clock()); }
+  catch { /* Optional reporting denial/failure does not invalidate authorized installation totals. */ }
+  if (config.skillObservationScope === 'installation') {
+    snapshot.installationDetails.range = { ...range };
+    try { snapshot.installationDetails.skills = await readSkills(config, snapshot, clock()); }
+    catch (error) {
+      snapshot.installationDetails.skills.reason = ['observer_history_lost','observer_capacity_exhausted'].includes(error.message) ? error.message : 'observer_read_failed';
+      // Prospective observation is optional; no raw-source fallback.
+    }
+  } else if (config.allowlistPath) await writeAllowlist(config.allowlistPath, []);
+  Object.assign(snapshot, await collectInstallationCatalog(catalogRpc, clock()));
+  snapshot.generatedAt = clock().toISOString();
   return snapshot;
 }
