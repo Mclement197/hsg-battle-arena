@@ -13,6 +13,7 @@
       "eventsPath"
     ],
     "properties": {
+      "observationScope": { "type": "string", "enum": ["installation"] },
       "allowlistPath": {
         "type": "string",
         "minLength": 2,

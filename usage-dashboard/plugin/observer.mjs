@@ -1,8 +1,11 @@
 import { constants } from 'node:fs';
-import { open, realpath, stat } from 'node:fs/promises';
+import { open, realpath, stat, lstat, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
+import metadata from '../data/public-metadata.json' with { type: 'json' };
+import { createInstallationLedger, approvedAgent } from './installation-ledger.mjs';
+export const REVIEWED_SKILLS = new Set(Object.keys(metadata.skills));
 
 export const LIMITS = Object.freeze({ name: 128, session: 500, path: 4096, allowlistBytes: 65536,
   sessions: 1000, pending: 128, dedup: 4096, eventsBytes: 32 * 1024 * 1024 });
@@ -13,13 +16,21 @@ export const validSkillName = (v) => typeof v === 'string' && v.length <= LIMITS
 export const validSessionKey = (v) => typeof v === 'string' && v.length <= LIMITS.session && /^agent:[^:\s]+:[^\s]+$/u.test(v) && !/[\u0000-\u001f\u007f]/u.test(v);
 
 export function validateConfig(raw) {
-  if (!record(raw) || Object.keys(raw).some((key) => !['allowlistPath', 'eventsPath'].includes(key))) throw new Error('INVALID_CONFIG');
+  if (!record(raw) || Object.keys(raw).some((key) => !['allowlistPath', 'eventsPath', 'observationScope'].includes(key))) throw new Error('INVALID_CONFIG');
   for (const key of ['allowlistPath', 'eventsPath']) {
     const p = raw[key];
     if (typeof p !== 'string' || p.length > LIMITS.path || !path.isAbsolute(p) || /[\u0000-\u001f\u007f]/u.test(p) || !outside(repository, path.resolve(p))) throw new Error('INVALID_CONFIG');
   }
   if (path.resolve(raw.allowlistPath) === path.resolve(raw.eventsPath)) throw new Error('INVALID_CONFIG');
-  return { allowlistPath: path.resolve(raw.allowlistPath), eventsPath: path.resolve(raw.eventsPath) };
+  if (raw.observationScope !== undefined && raw.observationScope !== 'installation') throw new Error('INVALID_CONFIG');
+  if (raw.observationScope === 'installation' && ['.status.json','.initialized','.lock'].some(suffix=>path.resolve(raw.allowlistPath) === path.resolve(raw.eventsPath + suffix))) throw new Error('INVALID_CONFIG');
+  return { allowlistPath: path.resolve(raw.allowlistPath), eventsPath: path.resolve(raw.eventsPath),
+    ...(raw.observationScope ? { observationScope: raw.observationScope } : {}) };
+}
+export function parseInstallationPolicy(raw) {
+  if (!record(raw) || Object.keys(raw).sort().join(',') !== 'schemaVersion,scope,skills' || raw.schemaVersion !== 1 ||
+      raw.scope !== 'installation' || !Array.isArray(raw.skills) || !raw.skills.length || raw.skills.length > 1000 || !raw.skills.every(validSkillName)) throw new Error('INVALID_INSTALLATION_POLICY');
+  return new Set(raw.skills);
 }
 export function parseAllowlist(raw) {
   if (!Array.isArray(raw) || raw.length > LIMITS.sessions || !raw.every(validSessionKey)) throw new Error('INVALID_ALLOWLIST');
@@ -42,6 +53,7 @@ export function extractSkillName(event) {
     return validSkillName(name) && record(d) && d.name === name && typeof d.content === 'string' ? name : null;
   }
   if (event.toolName !== 'read') return null;
+  if (event.params.cursor !== undefined || event.params.offset !== undefined && event.params.offset !== 1) return null;
   const p = event.params.path;
   if (typeof p !== 'string' || p.length > LIMITS.path || /[\u0000-\u001f\u007f]/u.test(p) || !(path.isAbsolute(p) || p.startsWith('~/')) || path.posix.basename(p) !== 'SKILL.md') return null;
   const d = record(event.result.details) ? event.result.details : event.result;
@@ -76,7 +88,33 @@ function privateFile(info, max) {
   if (!info.isFile() || info.nlink !== 1 || (info.mode & 0o077) !== 0 || info.uid !== process.getuid() || info.size > max) throw new Error('PRIVATE_FILE_REQUIRED');
 }
 export const privateIO = {
-  async readAllowlist(p) {
+  async createExclusive(p, text) {
+    await privateParent(p);
+    const handle=await open(p,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
+    try { await handle.writeFile(text,'utf8');await handle.sync(); } finally { await handle.close(); }
+    const directory=await open(path.dirname(p),constants.O_RDONLY|constants.O_DIRECTORY);
+    try { await directory.sync(); } finally { await directory.close(); }
+  },
+  async acquireLock(p) {
+    await privateParent(p);
+    let handle;
+    try { handle=await open(p,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600); }
+    catch(error){if(error.code==='EEXIST')throw new Error('observer_writer_locked');throw error;}
+    const owner=await handle.stat(), token=JSON.stringify({pid:process.pid,token:randomUUID()});
+    try { await handle.writeFile(token);await handle.sync(); }
+    finally { await handle.close(); }
+    const directory=await open(path.dirname(p),constants.O_RDONLY|constants.O_DIRECTORY);
+    try { await directory.sync(); } finally { await directory.close(); }
+    return async()=>{
+      const current=await lstat(p);
+      privateFile(current,1024);
+      if(current.dev!==owner.dev || current.ino!==owner.ino || await privateIO.readPrivate(p,1024)!==token)throw new Error('observer_lock_ownership_lost');
+      await unlink(p);
+      const directory=await open(path.dirname(p),constants.O_RDONLY|constants.O_DIRECTORY);
+      try { await directory.sync(); } finally { await directory.close(); }
+    };
+  },
+  async readAllowlist(p, scope) {
     await privateParent(p);
     const handle = await open(p, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
@@ -89,10 +127,39 @@ export const privateIO = {
         length += bytesRead;
       }
       if (length > LIMITS.allowlistBytes) throw new Error('ALLOWLIST_LIMIT');
-      return parseAllowlist(JSON.parse(buffer.subarray(0, length).toString('utf8')));
+      const raw = JSON.parse(buffer.subarray(0, length).toString('utf8'));
+      return scope === 'installation' ? parseInstallationPolicy(raw) : parseAllowlist(raw);
     } finally { await handle.close(); }
   },
+  async readPrivate(p, max, missing = false) {
+    await privateParent(p); let handle;
+    try {
+      handle = await open(p, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      const info = await handle.stat(); privateFile(info, max);
+      const bytes = Buffer.alloc(info.size); let offset = 0;
+      while (offset < bytes.length) { const { bytesRead } = await handle.read(bytes,offset,bytes.length-offset,offset);
+        if (!bytesRead) throw new Error('observer_history_lost'); offset += bytesRead; }
+      return bytes.toString('utf8');
+    } catch (error) { if (missing && error.code === 'ENOENT') return null; throw error; }
+    finally { await handle?.close(); }
+  },
+  async writeStatus(p, dto) { return privateIO.writeAtomic(p, JSON.stringify(dto), 1024); },
+  async writeAtomic(p, text, max) {
+    await privateParent(p);
+    if (Buffer.byteLength(text) > max) throw new Error('observer_capacity_exhausted');
+    try { privateFile(await lstat(p), max); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const temporary = p + '.' + randomUUID() + '.tmp';
+    let handle;
+    try {
+      handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+      await handle.writeFile(text, 'utf8'); await handle.sync(); await handle.close(); handle = null;
+      await rename(temporary, p);
+      const directory = await open(path.dirname(p), constants.O_RDONLY | constants.O_DIRECTORY);
+      try { await directory.sync(); } finally { await directory.close(); }
+    } finally { await handle?.close(); await unlink(temporary).catch(() => {}); }
+  },
   async append(p, dto) {
+    if (dto.scope === 'installation') throw new Error('INSTALLATION_LEDGER_REQUIRED');
     await privateParent(p);
     const line = JSON.stringify(dto) + '\n';
     const handle = await open(p, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
@@ -103,32 +170,66 @@ export const privateIO = {
   }
 };
 
-export function createObserver(config, logger, io = privateIO) {
+export function createObserver(config, logger, io = privateIO, clock = () => new Date().toISOString()) {
   const settings = validateConfig(config);
   const seen = new Set();
   const warned = new Set();
   let pending = 0;
   let tail = Promise.resolve();
+  let observedSince = null, timer, stopped = false, gaps = false, healthPending = false;
+  const installation = settings.observationScope === 'installation';
+  let ledger = installation ? createInstallationLedger(settings.eventsPath, io) : null;
   const warn = (code) => {
     if (warned.has(code)) return;
     warned.add(code);
     try { logger?.warn?.('afp-skill-observer: ' + code); } catch { /* telemetry cannot break tools */ }
   };
+  const heartbeat = () => {
+    if (!installation || stopped || healthPending || pending >= LIMITS.pending) return;
+    healthPending = true;
+    tail = tail.then(async () => {
+      try {
+        await io.readAllowlist(settings.allowlistPath, 'installation');
+        if (stopped) return;
+        observedSince = await ledger.publish(clock(), gaps);
+      } catch { gaps = true; warn('STATUS_WRITE_FAILED'); }
+    }).finally(() => { healthPending = false; });
+  };
   const handler = (event, ctx) => {
+    if (stopped) return;
     let dto;
-    try { dto = privacyEvent(event, ctx); } catch { warn('EXTRACTION_FAILED'); return; }
-    if (!dto) return;
-    if (pending >= LIMITS.pending) { warn('QUEUE_LIMIT'); return; }
+    try { dto = privacyEvent(event, ctx, clock()); } catch { gaps = true; warn('EXTRACTION_FAILED'); return; }
+    if (!dto || !REVIEWED_SKILLS.has(dto.skill)) return;
+    // Installation accounting requires a complete direct document read, never a continuation.
+    if (installation && event.toolName === 'read' && (event.result.details ?? event.result).kind !== 'text') return;
+    if (installation) {
+      if (!observedSince || stopped) return;
+      dto = { scope: 'installation', eventId: dto.eventId, skill: dto.skill, at: dto.at, observedSince, agentId: approvedAgent(ctx.agentId) ? ctx.agentId : null };
+    }
+    if (pending >= LIMITS.pending) { gaps = true; warn('QUEUE_LIMIT'); return; }
     pending += 1;
-    // The asynchronous queue retains only the four-field DTO, not host envelopes.
+    // Retain only a minimal DTO in the asynchronous queue, never host envelopes.
     tail = tail.then(async () => {
       let allowed;
-      try { allowed = await io.readAllowlist(settings.allowlistPath); } catch { warn('ALLOWLIST_READ_FAILED'); return; }
-      if (!allowed.has(dto.sessionKey) || seen.has(dto.eventId)) return;
-      try { await io.append(settings.eventsPath, dto); } catch { warn('EVENT_APPEND_FAILED'); return; }
-      seen.add(dto.eventId);
-      if (seen.size > LIMITS.dedup) seen.delete(seen.values().next().value);
+      try { allowed = await io.readAllowlist(settings.allowlistPath, settings.observationScope); } catch { gaps = true; warn('ALLOWLIST_READ_FAILED'); return; }
+      if (!allowed.has(installation ? dto.skill : dto.sessionKey) || !installation && seen.has(dto.eventId)) return;
+      try {
+        if (installation) await ledger.append(dto, clock(), gaps);
+        else await io.append(settings.eventsPath, dto);
+      } catch { gaps = true; warn('EVENT_APPEND_FAILED'); return; }
+      if (!installation) {
+        seen.add(dto.eventId);
+        if (seen.size > LIMITS.dedup) seen.delete(seen.values().next().value);
+      }
     }).catch(() => warn('OBSERVER_FAILED')).finally(() => { pending -= 1; });
   };
-  return { handler, drain: () => tail };
+  return { handler, drain: () => tail, heartbeat,
+    start() {
+      if (!installation || timer) return;
+      ledger ??= createInstallationLedger(settings.eventsPath,io);
+      stopped = false; heartbeat(); timer = setInterval(heartbeat, 15000); timer.unref?.();
+      return tail;
+    },
+    async stop() { stopped = true; clearInterval(timer); timer = null; await tail; await ledger?.close(); ledger=null; observedSince=null; }
+  };
 }

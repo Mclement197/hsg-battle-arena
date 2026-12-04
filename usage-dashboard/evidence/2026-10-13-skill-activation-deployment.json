@@ -1,0 +1,571 @@
+{
+  "verifiedAt": "2026-10-13T17:17:38.930Z",
+  "assets": [
+    {
+      "url": "https://afp.mclement.ch/usage",
+      "sha256": "b598e40cefd117d0bb90349adb090ab3d174f4de2ebee97461818bcc2bc7ad38",
+      "bytes": 21597
+    },
+    {
+      "url": "https://afp.mclement.ch/usage/app.js",
+      "sha256": "7dd0b16ecb419539b719376a6d39ff48eedcbca92227963c1a8325c63d675c0a",
+      "bytes": 100951
+    },
+    {
+      "url": "https://afp.mclement.ch/usage/styles.css",
+      "sha256": "40a4c61a6f0e0db65e49480339ed317dabbe8587222bfe6c23ce92bf1189df54",
+      "bytes": 37147
+    },
+    {
+      "url": "https://afp.mclement.ch/usage/favicon.svg",
+      "sha256": "59e20f129f70cf63c466955480379ccffe5dbf03014c33cd030a9a93d2f3c291",
+      "bytes": 328
+    },
+    {
+      "url": "https://afp.mclement.ch/usage/graft/graph.json",
+      "sha256": "fea7b6272bb120197ca3ab12ed8d4992134952d50b77a1d5a5236570934dcfd8",
+      "bytes": 284866
+    },
+    {
+      "url": "https://afp.mclement.ch/usage/graft/viewer/index.html",
+      "sha256": "45c46b0cd9d6ec6a5b30c6441b764533947b9a4c83c7aaed49b649e2be88f4cb",
+      "bytes": 333887,
+      "cspAndFramingMatched": true
+    }
+  ],
+  "privateRoutes": [
+    {
+      "path": "/config.json",
+      "status": 404
+    },
+    {
+      "path": "/auth.json",
+      "status": 404
+    },
+    {
+      "path": "/sign-in.txt",
+      "status": 404
+    },
+    {
+      "path": "/src/collect.mjs",
+      "status": 404
+    },
+    {
+      "path": "/plugin/index.mjs",
+      "status": 404
+    },
+    {
+      "path": "/data/public-metadata.json",
+      "status": 404
+    },
+    {
+      "path": "/installation-skills/policy.json",
+      "status": 404
+    },
+    {
+      "path": "/installation-skills/ledger.json",
+      "status": 404
+    },
+    {
+      "path": "/installation-skills/ledger.json.status.json",
+      "status": 404
+    },
+    {
+      "path": "/installation-skills/ledger.json.initialized",
+      "status": 404
+    },
+    {
+      "path": "/installation-skills/ledger.json.lock",
+      "status": 404
+    },
+    {
+      "path": "/graft/wiring.json",
+      "status": 404
+    }
+  ],
+  "public": {
+    "scopeMode": "installation",
+    "source": {
+      "method": "usage.cost",
+      "status": "refreshing",
+      "reportUpdatedAt": "2026-10-13T17:17:38.154Z",
+      "refreshedAt": "2026-10-13T17:17:04.121Z"
+    },
+    "installationDetails": {
+      "range": {
+        "start": "2026-09-14",
+        "end": "2026-10-13",
+        "timeZone": "Europe/Zurich"
+      },
+      "models": {
+        "status": "partial",
+        "reason": "retained_instance_usage",
+        "source": "sessions.usage.aggregates",
+        "sampledAt": "2026-10-13T17:17:38.902Z",
+        "reportUpdatedAt": "2026-10-13T17:17:38.679Z",
+        "refreshedAt": "2026-10-13T17:17:38.136Z",
+        "cacheStatus": "fresh",
+        "rows": [
+          {
+            "provider": "openai",
+            "model": "gpt-6-astra",
+            "input": 8077233,
+            "output": 328561,
+            "cacheRead": 67396608,
+            "cacheWrite": 0,
+            "totalTokens": 75802402,
+            "costUsd": 167.48818800000004,
+            "recordedUsageMessages": 782
+          },
+          {
+            "provider": "openai",
+            "model": "gpt-6.1-sol",
+            "input": 4916791,
+            "output": 471522,
+            "cacheRead": 68822016,
+            "cacheWrite": 0,
+            "totalTokens": 74210329,
+            "costUsd": 21.483865199999997,
+            "recordedUsageMessages": 984
+          },
+          {
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "input": 2052078,
+            "output": 153824,
+            "cacheRead": 31091968,
+            "cacheWrite": 0,
+            "totalTokens": 33297870,
+            "costUsd": 11.8607896,
+            "recordedUsageMessages": 377
+          },
+          {
+            "provider": "openai",
+            "model": "gpt-5.6-luna",
+            "input": 1077368,
+            "output": 68515,
+            "cacheRead": 7412224,
+            "cacheWrite": 0,
+            "totalTokens": 8558107,
+            "costUsd": 2.2296804,
+            "recordedUsageMessages": 297
+          },
+          {
+            "provider": "openai",
+            "model": "gpt-6-luna",
+            "input": 303704,
+            "output": 10427,
+            "cacheRead": 1435136,
+            "cacheWrite": 0,
+            "totalTokens": 1749267,
+            "costUsd": 0.049935259999999995,
+            "recordedUsageMessages": 74
+          },
+          {
+            "provider": "openclaw",
+            "model": "delivery-mirror",
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "costUsd": 0,
+            "recordedUsageMessages": 1
+          }
+        ],
+        "daily": [
+          {
+            "date": "2026-10-12",
+            "provider": "openai",
+            "model": "gpt-6-astra",
+            "totalTokens": 57549755,
+            "costUsd": 123.89406200000002,
+            "recordedUsageMessages": 552
+          },
+          {
+            "date": "2026-10-12",
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "totalTokens": 10679127,
+            "costUsd": 3.9242523999999994,
+            "recordedUsageMessages": 105
+          },
+          {
+            "date": "2026-10-12",
+            "provider": "openai",
+            "model": "gpt-6.1-sol",
+            "totalTokens": 12392696,
+            "costUsd": 3.5004896,
+            "recordedUsageMessages": 154
+          },
+          {
+            "date": "2026-10-12",
+            "provider": "openai",
+            "model": "gpt-5.6-luna",
+            "totalTokens": 433049,
+            "costUsd": 0.1560038,
+            "recordedUsageMessages": 23
+          },
+          {
+            "date": "2026-10-12",
+            "provider": "openai",
+            "model": "gpt-6-luna",
+            "totalTokens": 386394,
+            "costUsd": 0.01278164,
+            "recordedUsageMessages": 21
+          },
+          {
+            "date": "2026-10-12",
+            "provider": "openclaw",
+            "model": "delivery-mirror",
+            "totalTokens": 0,
+            "costUsd": 0,
+            "recordedUsageMessages": 1
+          },
+          {
+            "date": "2026-10-13",
+            "provider": "openai",
+            "model": "gpt-6-astra",
+            "totalTokens": 18252647,
+            "costUsd": 43.594125999999996,
+            "recordedUsageMessages": 230
+          },
+          {
+            "date": "2026-10-13",
+            "provider": "openai",
+            "model": "gpt-6.1-sol",
+            "totalTokens": 61817633,
+            "costUsd": 17.9833756,
+            "recordedUsageMessages": 830
+          },
+          {
+            "date": "2026-10-13",
+            "provider": "openai",
+            "model": "gpt-6-sol",
+            "totalTokens": 22618743,
+            "costUsd": 7.936537200000001,
+            "recordedUsageMessages": 272
+          },
+          {
+            "date": "2026-10-13",
+            "provider": "openai",
+            "model": "gpt-5.6-luna",
+            "totalTokens": 8125058,
+            "costUsd": 2.0736766,
+            "recordedUsageMessages": 274
+          },
+          {
+            "date": "2026-10-13",
+            "provider": "openai",
+            "model": "gpt-6-luna",
+            "totalTokens": 1362873,
+            "costUsd": 0.03715362,
+            "recordedUsageMessages": 53
+          }
+        ],
+        "coverage": {
+          "authorityTokens": 193469022,
+          "attributedTokens": 193617975,
+          "unattributedTokens": null,
+          "reconciliation": "source_ahead",
+          "authorityCostUsd": 203.08091885999994,
+          "attributedCostUsd": 203.11245846000006,
+          "unattributedCostUsd": null,
+          "costReconciliation": "source_ahead"
+        }
+      },
+      "agents": {
+        "status": "partial",
+        "reason": "retained_instance_usage",
+        "source": "sessions.usage.aggregates",
+        "sampledAt": "2026-10-13T17:17:38.902Z",
+        "reportUpdatedAt": "2026-10-13T17:17:38.679Z",
+        "refreshedAt": "2026-10-13T17:17:38.136Z",
+        "cacheStatus": "fresh",
+        "rows": [
+          {
+            "id": "main",
+            "name": "main",
+            "input": 7904298,
+            "output": 322307,
+            "cacheRead": 65956608,
+            "cacheWrite": 0,
+            "totalTokens": 74183213,
+            "costUsd": 164.006138,
+            "recordedUsageMessages": null
+          },
+          {
+            "id": "dev-builder",
+            "name": "dev-builder",
+            "input": 4093907,
+            "output": 441111,
+            "cacheRead": 62188800,
+            "cacheWrite": 0,
+            "totalTokens": 66723818,
+            "costUsd": 18.8706656,
+            "recordedUsageMessages": null
+          },
+          {
+            "id": "dev-ui",
+            "name": "dev-ui",
+            "input": 2025436,
+            "output": 153740,
+            "cacheRead": 31091968,
+            "cacheWrite": 0,
+            "totalTokens": 33271144,
+            "costUsd": 11.8066656,
+            "recordedUsageMessages": null
+          },
+          {
+            "id": "dev-review",
+            "name": "dev-review",
+            "input": 172935,
+            "output": 6254,
+            "cacheRead": 1440000,
+            "cacheWrite": 0,
+            "totalTokens": 1619189,
+            "costUsd": 3.48205,
+            "recordedUsageMessages": null
+          },
+          {
+            "id": "dev-security",
+            "name": "dev-security",
+            "input": 822884,
+            "output": 30411,
+            "cacheRead": 6633216,
+            "cacheWrite": 0,
+            "totalTokens": 7486511,
+            "costUsd": 2.6131996,
+            "recordedUsageMessages": null
+          },
+          {
+            "id": "dev-scout",
+            "name": "dev-scout",
+            "input": 1077368,
+            "output": 68515,
+            "cacheRead": 7412224,
+            "cacheWrite": 0,
+            "totalTokens": 8558107,
+            "costUsd": 2.2296804,
+            "recordedUsageMessages": null
+          },
+          {
+            "id": "dev-content",
+            "name": "dev-content",
+            "input": 26642,
+            "output": 84,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 26726,
+            "costUsd": 0.054124,
+            "recordedUsageMessages": null
+          },
+          {
+            "id": "dev-qa",
+            "name": "dev-qa",
+            "input": 303704,
+            "output": 10427,
+            "cacheRead": 1435136,
+            "cacheWrite": 0,
+            "totalTokens": 1749267,
+            "costUsd": 0.049935259999999995,
+            "recordedUsageMessages": null
+          }
+        ],
+        "daily": null,
+        "coverage": {
+          "authorityTokens": 193469022,
+          "attributedTokens": 193617975,
+          "unattributedTokens": null,
+          "reconciliation": "source_ahead",
+          "authorityCostUsd": 203.08091885999994,
+          "attributedCostUsd": 203.11245846,
+          "unattributedCostUsd": null,
+          "costReconciliation": "source_ahead"
+        }
+      },
+      "requests": {
+        "status": "available",
+        "reason": "retained_instance_usage",
+        "source": "sessions.usage.aggregates",
+        "sampledAt": "2026-10-13T17:17:38.902Z",
+        "reportUpdatedAt": "2026-10-13T17:17:38.679Z",
+        "refreshedAt": "2026-10-13T17:17:38.136Z",
+        "cacheStatus": "fresh",
+        "metric": "recorded_usage_messages",
+        "count": 2515,
+        "daily": [
+          {
+            "date": "2026-10-12",
+            "count": 856
+          },
+          {
+            "date": "2026-10-13",
+            "count": 1659
+          }
+        ]
+      },
+      "skills": {
+        "status": "unavailable",
+        "reason": "no_installation_skill_instrumentation",
+        "source": null,
+        "sampledAt": null,
+        "rows": [],
+        "daily": null
+      }
+    }
+  },
+  "frontendProof": {
+    "method": "Actual public API payload executed through existing frontend-contract DOM harness, not a real browser",
+    "sampledAt": "2026-10-13T17:19:18.408Z",
+    "agentBars": [
+      {
+        "id": "main",
+        "totalTokens": 74312350
+      },
+      {
+        "id": "dev-builder",
+        "totalTokens": 67415812
+      },
+      {
+        "id": "dev-ui",
+        "totalTokens": 33271144
+      },
+      {
+        "id": "dev-scout",
+        "totalTokens": 8558107
+      },
+      {
+        "id": "dev-security",
+        "totalTokens": 7486511
+      },
+      {
+        "id": "dev-qa",
+        "totalTokens": 1749267
+      },
+      {
+        "id": "dev-review",
+        "totalTokens": 1619189
+      },
+      {
+        "id": "dev-content",
+        "totalTokens": 26726
+      }
+    ],
+    "barCount": 8,
+    "skillsText": " Skill reads unavailable Installation-wide named skill instruction reads have no supported instrumentation. No count or skill catalog is inferred from tokens or agents."
+  },
+  "activation": {
+    "status": "blocked_not_activated",
+    "reviewedNames": 137,
+    "reviewedNamesSource": "git HEAD:usage-dashboard/data/public-metadata.json, verified equal to working metadata",
+    "initializationPerformedOnce": true,
+    "initializedObservationStart": "2026-10-13T17:14:15.384Z",
+    "ledgerRevision": 0,
+    "dailyRows": 0,
+    "writerLockPresent": false,
+    "heartbeatAdvanced": false,
+    "initializationRetained": true,
+    "configurationsRestoredToPreAttempt": true,
+    "noGatewayRestart": true,
+    "initialReload": {
+      "ok": false,
+      "message": "Config invalid; run `openclaw doctor --fix` before managing plugins.",
+      "confirmedGatewayReason": "plugins.entries.afp-skill-observer.config: invalid config: must not have additional properties: observationScope"
+    },
+    "scopedCodeReload": {
+      "ok": false,
+      "message": "Plugin operation failed during drain: plugin afp-skill-observer admitted work did not settle within 60s; the previous plugin generation stays active.",
+      "generation": 2,
+      "replacementApplied": false
+    },
+    "activationLimitation": "Running Gateway retains an older manifest schema. Reload reviewed code under valid scoped settings when admitted/retained work has finished, then merge installation scope and reload again using the existing initialization receipt. Do not bootstrap again or restart Gateway."
+  },
+  "genuineToolProbe": {
+    "positive": [
+      {
+        "tool": "skills.read",
+        "skill": "ponytail",
+        "result": "successful",
+        "characters": 3267
+      },
+      {
+        "tool": "read",
+        "skill": "ponytail",
+        "result": "complete text",
+        "characters": 3267
+      }
+    ],
+    "negative": [
+      {
+        "tool": "skills.search",
+        "query": "ponytail",
+        "result": "successful search"
+      },
+      {
+        "tool": "read",
+        "result": "limited initial read requested"
+      },
+      {
+        "tool": "read",
+        "result": "not_found"
+      }
+    ],
+    "before": {
+      "status": "unavailable",
+      "reason": "no_installation_skill_instrumentation",
+      "source": null,
+      "sampledAt": null,
+      "rows": [],
+      "daily": null
+    },
+    "after": {
+      "status": "unavailable",
+      "reason": "no_installation_skill_instrumentation",
+      "source": null,
+      "sampledAt": null,
+      "rows": [],
+      "daily": null
+    },
+    "afterObservedAt": "2026-10-13T17:20:26.554Z",
+    "postResponseWaitOverFiveSeconds": true,
+    "publicIncrements": null,
+    "exclusionAndDedupProof": "not established: installation emitter inactive, both public samples unavailable (not zero-use)"
+  },
+  "tests": {
+    "command": "npm test",
+    "passed": 247,
+    "failed": 0,
+    "syntaxChecks": [
+      "public/app.js",
+      "src/server.mjs",
+      "plugin/index.mjs",
+      "plugin/observer.mjs",
+      "plugin/installation-ledger.mjs"
+    ],
+    "smokeCommand": "node scripts/smoke.mjs https://afp.mclement.ch",
+    "smoke": "passed",
+    "diffCheck": "passed"
+  },
+  "service": {
+    "restartedOnly": "afp-usage.service",
+    "activeEnterTimestamp": "2026-10-13T19:16:54+02:00",
+    "show": "ActiveState=active\nSubState=running\nNRestarts=0\nMemoryCurrent=27901952\nMemoryPeak=135004160\nMemoryMax=268435456",
+    "memoryEvents": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0",
+    "unitUnchanged": true,
+    "dropinUnchanged": true,
+    "gatewayShow": "ActiveEnterTimestamp=Tue 2026-10-13 18:09:04 CEST\nMainPID=2234\nNRestarts=0"
+  },
+  "limits": {
+    "ledgerBytes": 8388608,
+    "durableIdentities": 50000,
+    "dailyRows": 10000,
+    "retainedCountDays": 366,
+    "pendingDtos": 128,
+    "heartbeatSeconds": 15,
+    "staleAfterSeconds": 45,
+    "finiteLifetimeAntiReplay": true,
+    "productionSustainedLoadTest": false
+  },
+  "browser": "Known managed-browser launch failure; not retried. Public-source bytes and real-payload DOM harness verified, not rendered browser interaction."
+}

@@ -15,11 +15,11 @@ test('installation mode needs no human profile; human mode retains its permissio
   assert.throws(()=>validateConfig({...config,scopeMode:'all-conversations'}),e=>e.code==='AUTHORIZED_CONVERSATION_PROFILE_REQUIRED');
   assert.throws(()=>validateConfig({...config,scopeMode:'all-conversations',conversationProfileId:'gateway-owner'}),e=>e.code==='SHARED_OWNER_NOT_A_PERSON');
 });
-test('installation collects exactly one aggregate RPC, no transcripts, titles, discovery or observer reads',async()=>{
+test('installation keeps aggregate authority and tries optional supported aggregates without discovery or observer reads',async()=>{
   const calls=[];const r=report();r.sessions=[{key:'PRIVATE',title:'SECRET',profileId:'OTHER HUMAN'}];r.daily[0].key='PRIVATE';
   const result=await collectSnapshot({...config,allowlistPath:'/private/allowlist.json'}, {now,rpc:async(method,params)=>{calls.push({method,params});return r;},
     readMetadata:()=>assert.fail('no metadata reads'),readSkillEvents:()=>assert.fail('no observer reads'),writeAllowlist:async(path,value)=>assert.deepEqual(value,[])});
-  assert.deepEqual(calls,[{method:'usage.cost',params:{startDate:range.start,endDate:range.end,mode:'specific',timeZone:range.timeZone,agentScope:'all'}}]);
+  assert.deepEqual(calls,[{method:'usage.cost',params:{startDate:range.start,endDate:range.end,mode:'specific',timeZone:range.timeZone,agentScope:'all'}},{method:'sessions.usage',params:{startDate:range.start,endDate:range.end,mode:'specific',timeZone:range.timeZone,agentScope:'all',groupBy:'instance',limit:1,includeContextWeight:false}},{method:'agents.list',params:{}}]);
   assert.equal(result.scopeLabel,INSTALLATION_LABEL);assert.equal(validateSnapshot(result),true);
   assert.equal(result.daily.reduce((n,row)=>n+row.totalTokens,0),450);assert.equal(result.coverage.sessions,null);
   assert.equal(result.daily[0].requests,null);assert.equal(result.agentDaily,null);

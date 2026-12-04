@@ -1,8 +1,12 @@
+import {checkSnapshotText,serializeSnapshot} from './snapshot-budget.mjs';
 import { createHash } from 'node:crypto';
 import {validatePublicDetails, publicRootDetails, publicRequestDetails, publicCoverageDetails} from './public-details.mjs';
 import { publicActiveAgents, unavailableAgents } from './active-agents.mjs';
 import { INSTALLATION_LABEL } from './installation-usage.mjs';
+import { publicInstallationCatalog } from './installation-catalog.mjs';
+import { publicInstallationDetails } from './installation-details.mjs';
 const HOST = 'afp.mclement.ch';
+const usageProjectionCache=new WeakMap();
 const PAGES = new Set(['/', '/models', '/agents', '/skills', '/activity', '/graft']);
 const security = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
@@ -69,24 +73,31 @@ export function validateSnapshot(value) {
   if(!value.skills.every(s=>text(s.name,120)&&text(s.description,400)&&Number.isInteger(s.count)&&s.count>=0&&(s.lastUsedAt===null||Number.isFinite(Date.parse(s.lastUsedAt)))))return false;
   if(!value.requests.every(r=>text(r.id,100)&&Number.isFinite(Date.parse(r.at))&&text(r.model,160)&&text(r.description,400)&&metrics(r)&&text(r.status,50)))return false;
   const c=value.coverage;
-  return !!c&&(Number.isInteger(c.sessions)&&c.sessions>=0||value.scopeMode==='installation'&&c.sessions===null)&&Array.isArray(c.notes)&&c.notes.length<=50&&c.notes.every(n=>text(n,1000))&&text(c.skillMetric,1000)&&text(c.historyMetric,1000)&&validatePublicDetails(value);
+  // Installation optional dimensions are independently projected below; scoped-only
+  // metadata or a bad inventory must not invalidate authoritative daily totals.
+  return !!c&&(Number.isInteger(c.sessions)&&c.sessions>=0||value.scopeMode==='installation'&&c.sessions===null)&&Array.isArray(c.notes)&&c.notes.length<=50&&c.notes.every(n=>text(n,1000))&&text(c.skillMetric,1000)&&text(c.historyMetric,1000)&&(value.scopeMode==='installation'||validatePublicDetails(value));
 }
 export function publicSnapshot(value) {
   if (!validateSnapshot(value)) throw new Error('Invalid snapshot');
   const pick = (object, keys) => Object.fromEntries(keys.map(key => [key, object[key]]));
-  if (value.scopeMode === 'installation') return {
+  if (value.scopeMode === 'installation') {
+    const installationDetails = publicInstallationDetails(value.installationDetails, value);
+    return {
     ...pick(value, ['schemaVersion', 'generatedAt']), ...publicUsageMetadata(value), scopeMode: 'installation', scopeLabel: INSTALLATION_LABEL,
     range: pick(value.range, ['start', 'end', 'timeZone']),
     daily: value.daily.map(row => ({ ...pick(row, ['date', 'input', 'output', 'cacheRead', 'cacheWrite', 'totalTokens', 'costUsd']),
       model: 'All models', provider: 'All providers', requests: null })),
-    skills: [], requests: [], agents: null, agentDaily: null, tasks: null, skillCatalog: null, skillDaily: null, agentRunDaily: null,
+    skills: [], requests: [], agents: null, agentDaily: null, tasks: null, ...publicInstallationCatalog(value), skillDaily: null, agentRunDaily: null,
+    installationDetails,
     coverage: { sessions: null, notes: value.coverage.notes.filter(note => [
       'Supported Gateway-wide usage.cost totals across all configured agents and retained usage history, including chat, delegation and background work; not a complete lifetime archive.',
-      'Model, agent, session, request and skill attribution are unavailable from this aggregate-only source.',
+      'Optional aggregate details have independent coverage and clocks; they never replace installation totals.',
       'Usage is refreshing; these verified cached totals may omit very recent activity.',
       'Token breakdown is unavailable where component buckets do not fully explain the authoritative provider total.'
-    ].includes(note)), skillMetric: 'Unavailable in installation aggregate-only mode.', historyMetric: 'No chat history or individual activity is collected.' }
-  };
+    ].includes(note)), skillMetric: installationDetails.skills.status === 'unavailable' ? 'Unavailable in installation aggregate-only mode.' :
+      'Successful named instruction reads · prospective best-effort lower bounds; not completed workflows.', historyMetric: 'No chat history or individual activity is collected.' }
+    };
+  }
   const allConversations = value.scopeMode === 'all-conversations';
   return {
     ...pick(value, ['schemaVersion', 'generatedAt', 'scopeLabel']),
@@ -111,7 +122,15 @@ export async function handle(request, env, assets = {}) {
     if (url.pathname === '/healthz' && request.method==='GET') return response({ok:true});
     if(url.pathname==='/api/usage'&&request.method==='GET') {
       const snapshot=await env.USAGE.get('snapshot:v1');
-      return snapshot?response(publicSnapshot(JSON.parse(snapshot))):response({error:'Usage has not synced yet. Please try again shortly.'},503);
+      if(!snapshot)return response({error:'Usage has not synced yet. Please try again shortly.'},503);
+      const input=checkSnapshotText(snapshot);
+      let cached=usageProjectionCache.get(env.USAGE);
+      if(!cached||cached.input!==input){
+        const output=serializeSnapshot(publicSnapshot(JSON.parse(input)));
+        cached={input,output:output===input?input:output};usageProjectionCache.set(env.USAGE,cached);
+      }
+      if(env.ADMIT_USAGE_BYTES && !env.ADMIT_USAGE_BYTES(Buffer.byteLength(cached.output))) return response({error:'Service busy'},503,{'Retry-After':'5'});
+      return response(cached.output);
     }
     if(url.pathname==='/api/active-agents'&&request.method==='GET') {
       let state;
@@ -119,13 +138,18 @@ export async function handle(request, env, assets = {}) {
       catch { state = unavailableAgents(); }
       return response(publicActiveAgents(state));
     }
+    if(url.pathname==='/api/graft'&&request.method==='GET') return response(env.GRAFT?.get() ?? {status:'unavailable',revision:null,generatedAt:null});
     if(url.pathname.startsWith('/api/'))return response({error:'Not found'},404);
     if(request.method!=='GET'&&request.method!=='HEAD')return response({error:'Method not allowed'},405,{'Allow':'GET, HEAD'});
     const route=url.pathname.replace(/\/$/, '') || '/';
-    const publicAssets = new Set(['/index.html', '/styles.css', '/app.js', '/favicon.svg', '/graft/graph.json', '/graft/viewer.js', '/graft/viewer.css', GRAFT_VIEWER_PATH]);
+    const publicAssets = new Set(['/index.html', '/styles.css', '/app.js', '/graft-refresh.js', '/favicon.svg', '/graft/graph.json', '/graft/viewer.js', '/graft/viewer.css', GRAFT_VIEWER_PATH]);
     const asset=PAGES.has(route)?assets['/index.html']:publicAssets.has(url.pathname)?assets[url.pathname]:null;
-    const headers = url.pathname === GRAFT_VIEWER_PATH && asset ? graftViewerHeaders(asset.body) :
+    const body = url.pathname === GRAFT_VIEWER_PATH && asset
+      ? asset.body.replace('<header class="appbar">', '<header class="appbar"><a class="dashboard-home" href="https://afp.mclement.ch/" aria-label="Home — AFP project hub" target="_top">Home</a>')
+        .replace('</head>', '<style>.dashboard-home{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid currentColor;border-radius:6px;color:var(--ink);font:600 14px/1.3 system-ui;text-decoration:none;white-space:nowrap;flex:none}.dashboard-home:hover{text-decoration:underline}.dashboard-home:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.appbar{flex-wrap:wrap}</style></head>')
+      : asset?.body;
+    const headers = url.pathname === GRAFT_VIEWER_PATH && asset ? graftViewerHeaders(body) :
       PAGES.has(route) ? { 'Content-Security-Policy': security['Content-Security-Policy'] + "; frame-src 'self'" } : {};
-    return asset?response(request.method==='HEAD'?'':asset.body,200,{'Content-Type':asset.type, ...headers}):response({error:'Not found'},404);
-  } catch { return response({error:'Request could not be processed'},400); }
+    return asset?response(request.method==='HEAD'?'':body,200,{'Content-Type':asset.type, ...headers}):response({error:'Not found'},404);
+  } catch(error) { return response({error:'Request could not be processed'},error?.code==='SNAPSHOT_TOO_LARGE'?503:400); }
 }

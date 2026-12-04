@@ -134,6 +134,51 @@
       assert(isObject(row) && isString(row.id) && isInstant(row.at) && isString(row.model));
       assert(isString(row.description) && isString(row.status) && numericKeys.every((key) => row[key] === null || isNumber(row[key])));
     });
+    if (data.scopeMode === 'installation' && data.installationDetails != null) {
+      const detail = data.installationDetails;
+      assert(isObject(detail) && (detail.range === null || isObject(detail.range)));
+      for (const kind of ['models', 'agents', 'requests', 'skills'])
+        assert(isObject(detail[kind]) && ['available', 'partial', 'unavailable'].includes(detail[kind].status));
+      const skills = detail.skills;
+      if (skills.status === 'partial') {
+        const coverage = skills.coverage;
+        assert(skills.metric === 'successful_instruction_reads' && isInstant(skills.sampledAt) &&
+          Array.isArray(skills.rows) && Array.isArray(skills.daily) && isObject(coverage) &&
+          isInstant(coverage.observationStartedAt) && isInstant(coverage.lastHeartbeatAt) &&
+          coverage.lowerBound === true && coverage.historyComplete === false &&
+          ['fresh', 'stale'].includes(coverage.freshness) && Array.isArray(coverage.gaps) && coverage.gaps.every(isString));
+        const names = new Set();
+        for (const row of skills.rows) {
+          assert(isObject(row) && isString(row.name) && !names.has(row.name) && Number.isSafeInteger(row.count) && row.count > 0 && isInstant(row.lastUsedAt));
+          names.add(row.name);
+        }
+        const partitions = new Set();
+        for (const row of skills.daily) {
+          const key = row.name + '/' + row.date;
+          assert(isObject(row) && names.has(row.name) && isDay(row.date) && Number.isSafeInteger(row.count) && row.count > 0 && !partitions.has(key));
+          partitions.add(key);
+        }
+        if (skills.agentDaily != null) {
+          assert(Array.isArray(skills.agentDaily) && skills.agentDaily.length<=50000 && isInstant(coverage.attributionStartedAt) &&
+            coverage.attributionStartedAt===coverage.activationStartedAt && coverage.attributionStartedAt>=coverage.observationStartedAt && coverage.attributionStartedAt<=coverage.lastHeartbeatAt);
+          const agents=new Set(), assigned=new Map(), counts=new Map(skills.daily.map(r=>[r.name+'/'+r.date,r.count]));
+          for(const row of skills.agentDaily){
+            assert(isObject(row)&&isString(row.agentId)&&/^[a-z0-9][a-z0-9._-]{0,119}$/.test(row.agentId)&&isDay(row.date));
+            const key=row.name+'/'+row.date, agentKey=key+'/'+row.agentId;
+            assert(partitions.has(key)&&!agents.has(agentKey)&&Number.isSafeInteger(row.count)&&row.count>0&&row.date>=dateKey(coverage.attributionStartedAt));
+            agents.add(agentKey);assigned.set(key,(assigned.get(key)??0)+row.count);
+          }
+          for(const [key,n] of assigned)assert(n<=counts.get(key));
+        }
+      }
+      if(data.catalogCoverage!=null){
+        const c=data.catalogCoverage;
+        assert(isObject(c)&&['available','partial','unavailable'].includes(c.status)&&c.source==='skills.status'&&Array.isArray(c.agents)&&c.agents.length<=100);
+        assert(c.sampledAt===null||isInstant(c.sampledAt));
+        assert(['excludedAgentCount','unreviewedSkillCount'].every(k=>Number.isSafeInteger(c[k])&&c[k]>=0));
+        for(const a of c.agents)assert(isObject(a)&&isString(a.agentId)&&['available','stale','unavailable'].includes(a.status)&&(a.sampledAt===null||isInstant(a.sampledAt)));
+      }
+    }
     return data;
   }
 
@@ -158,7 +203,7 @@
   let activeObservedAt = null;
   let activeNames = null;
   async function loadActiveAgents() {
-    if (document.hidden || activePending) return;
+    if (document.hidden || activePending || (state.pending && !state.data)) return;
     activePending = true;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 10000);
@@ -276,16 +321,34 @@
   }
 
   let usageTimer;
+  let openingTimer;
   async function loadUsage({ quiet = false } = {}) {
     if (state.pending) return;
     window.clearTimeout(usageTimer);
     setBusy(true, quiet);
+    if (!state.data) {
+      $('app-shell').hidden = true;
+      $('initial-state').hidden = false;
+      $('initial-state').setAttribute('aria-busy', 'true');
+      setText('opening-message', 'Loading usage data…');
+      window.clearTimeout(openingTimer);
+      openingTimer = window.setTimeout(() => setText('opening-message', 'Still loading usage data…'), 3000);
+    }
     if (!quiet) announce(state.data ? 'Refreshing your usage snapshot.' : 'Loading your usage snapshot.');
     try {
       const response = await api();
       if (!response.ok) throw new Error('usage-unavailable');
       const data = validateSnapshot(response.payload);
-      const fingerprint = JSON.stringify({ ...data, generatedAt: null, sourceUpdatedAt: null, source: null, live: null });
+      const fingerprint = JSON.stringify({ ...data, generatedAt: null, sourceUpdatedAt: null, source: null, live: null,
+        catalogCoverage:data.catalogCoverage?{...data.catalogCoverage,sampledAt:null,agents:data.catalogCoverage.agents.map(a=>({...a,sampledAt:null}))}:null,
+        installationDetails: data.installationDetails ? { ...data.installationDetails,
+          ...Object.fromEntries(['models', 'agents', 'requests'].map((key) => [key, {
+            ...data.installationDetails[key], sampledAt: null, reportUpdatedAt: null, refreshedAt: null
+          }])),
+          skills: data.installationDetails.skills.status === 'partial'
+            ? { ...data.installationDetails.skills, sampledAt: null,
+              coverage: { ...data.installationDetails.skills.coverage, lastHeartbeatAt: null, freshness: null }, reason: null }
+            : data.installationDetails.skills } : null });
       const changed = fingerprint !== state.fingerprint;
       const wasStale = state.stale;
       state.data = data;
@@ -308,6 +371,7 @@
         setText('coverage-generated', fullDateFormat.format(new Date(data.generatedAt)) + ' (Europe/Zurich)');
         setText('coverage-source', data.sourceUpdatedAt ? fullDateFormat.format(new Date(data.sourceUpdatedAt)) + ' (Europe/Zurich) · latest rollup, not a completeness watermark' : 'Not supplied by source');
         updateFreshness();
+        updateInstallationReceipt();
         if (wasStale && data.live?.status !== 'degraded') announce('Usage refresh recovered.');
       }
     } catch (error) {
@@ -322,14 +386,18 @@
       }
       announce(state.data ? 'Refresh failed. The previous snapshot is still displayed and marked stale.' : 'Usage could not be loaded. Try refreshing.');
     } finally {
+      window.clearTimeout(openingTimer);
+      $('initial-state').setAttribute('aria-busy', 'false');
       setBusy(false, quiet);
       if (!document.hidden) usageTimer = window.setTimeout(refreshVisibleUsage, USAGE_POLL_MS);
     }
   }
 
   function populateModels() {
-    const models = [...new Set([...state.data.daily.map((row) => row.model), ...state.data.requests.map((row) => row.model)])].sort((a, b) => a.localeCompare(b));
-    if (state.data.scopeMode === 'installation' || !models.includes(state.model)) state.model = '';
+    const installation = state.data.scopeMode === 'installation';
+    const models = installation ? (state.data.installationDetails?.models?.rows ?? []).map((row) => row.provider + '/' + row.model).sort()
+      : [...new Set([...state.data.daily.map((row) => row.model), ...state.data.requests.map((row) => row.model)])].sort((a, b) => a.localeCompare(b));
+    if (!models.includes(state.model)) state.model = '';
     const fragment = document.createDocumentFragment();
     fragment.append(new Option('All models', ''));
     models.forEach((model) => fragment.append(new Option(model || 'Unspecified model', model)));
@@ -363,6 +431,13 @@
   function renderSnapshot() {
     const data = state.data;
     document.body.classList.toggle('installation-mode', data.scopeMode === 'installation');
+    const installation = data.scopeMode === 'installation';
+    setText('overview-agents-link', installation ? 'Agent attribution →' : 'Meet the configured agents →');
+    setText('overview-skills-link', installation ? 'Explore skill inventory and reads →' : 'Explore skills →');
+    setText('overview-activity-link', installation ? 'Recorded usage records →' : 'Review activity →');
+    setText('coverage-explanation', installation
+      ? 'Authoritative installation tokens and cost come from usage.cost. Recorded usage records are model-attributed retained usage-bearing contributions from sessions.usage; they may include user or tool records and omit contributions with unknown model identity. They are not complete provider HTTP request, task or run counts. Detail coverage and source freshness are independent of the installation totals. Missing attribution is unknown, not zero.'
+      : 'Totals reflect the records available in this snapshot. Missing cost is unavailable, not zero. Skill counts cover the whole snapshot. Activity descriptions are inferred from metadata, not copied from prompts. Recorded model entries are not verified provider HTTP calls.');
     const scope = data.scopeMode === 'installation' ? data.scopeLabel : data.scopeMode === 'all-conversations' ? 'All conversations with main · delegated specialists · retained partial history' : 'Project-only · ' + (data.scopeLabel || 'selected conversation and tasks');
     setText('scope-label', scope);
     setText('coverage-scope', scope);
@@ -389,8 +464,13 @@
     const start = range.start > data.range.start ? range.start : data.range.start;
     const end = range.end < data.range.end ? range.end : data.range.end;
     const covered = start <= end;
-    const rows = data.daily.filter((row) => covered && within(row.date, start, end) && (!state.model || row.model === state.model));
-    const totals = rows.reduce(addTotals, emptyTotals());
+    const detail = data.installationDetails;
+    const selected = data.scopeMode === 'installation' && state.model && detail?.models?.status !== 'unavailable';
+    const rows = selected ? detail.models.daily.filter((row) => covered && within(row.date, start, end) && row.provider + '/' + row.model === state.model)
+      .map((row) => ({ ...row, input: null, output: null, cacheRead: null, cacheWrite: null, requests: null }))
+      : data.daily.filter((row) => covered && within(row.date, start, end) && (!state.model || data.scopeMode === 'installation' || row.model === state.model));
+    const authorityRows = data.scopeMode === 'installation' ? data.daily.filter((row) => covered && within(row.date, start, end)) : rows;
+    const totals = authorityRows.reduce(addTotals, emptyTotals());
     const modelMap = new Map();
     rows.forEach((row) => {
       if (!modelMap.has(row.model)) modelMap.set(row.model, { ...emptyTotals(), model: row.model, providers: new Set(), cost: 0, missingCost: false });
@@ -405,24 +485,45 @@
     const modelHref = pageUrl('models', { ...(state.period !== 7 ? { period: state.period } : {}), ...(state.model ? { filter: state.model } : {}) });
     $('metric-installation-cost').hidden = data.scopeMode !== 'installation';
     if (data.scopeMode === 'installation') {
-      const knownCost = rows.reduce((sum, row) => sum + (row.costUsd ?? 0), 0);
-      const incomplete = rows.some((row) => row.costUsd == null);
+      const knownCost = authorityRows.reduce((sum, row) => sum + (row.costUsd ?? 0), 0);
+      const incomplete = authorityRows.some((row) => row.costUsd == null);
       setText('metric-cost', covered && !incomplete ? currencyFormat.format(knownCost) : 'Unavailable');
       setText('metric-cost-note', !covered ? 'Outside snapshot coverage' : incomplete ? 'Reported cost incomplete in selected dates' : 'USD · reported aggregate, not an invoice');
     }
     $('metric-tokens-link').querySelector('.metric-action').textContent = data.scopeMode === 'installation' ? 'View daily totals →' : 'View models →';
     $('metric-tokens-link').href = modelHref;
-    $('metric-calls-link').href = modelHref;
+    $('metric-calls-link').href = data.scopeMode === 'installation' ? pageUrl('activity') : modelHref;
     $('metric-model-link').href = leader && leader.totalTokens > 0 ? pageUrl('models', { model: leader.model, ...(state.period !== 7 ? { period: state.period } : {}), ...(state.model ? { filter: state.model } : {}) }) : modelHref;
     $('metric-model-link').querySelector('.metric-action').textContent = leader && leader.totalTokens > 0 ? 'View model details →' : 'View models →';
     setText('metric-tokens', covered ? compact(totals.totalTokens) : '—');
     $('metric-tokens').title = covered ? count(totals.totalTokens) + ' total tokens' : 'Selected dates are outside snapshot coverage';
-    setText('metric-tokens-note', covered ? count(totals.totalTokens) + ' recorded tokens' : 'Outside snapshot coverage');
-    setText('metric-calls', covered && totals.requests !== null ? compact(totals.requests) : '—');
-    $('metric-calls').title = !covered ? 'Selected dates are outside snapshot coverage' : totals.requests === null ? 'Model entries unavailable from installation aggregates' : count(totals.requests) + ' recorded model entries';
-    setText('metric-calls-note', !covered ? 'Outside snapshot coverage' : totals.requests === null ? 'Unavailable from aggregate-only source' : 'Not verified provider HTTP calls');
-    setText('metric-model', data.scopeMode === 'installation' ? 'Unavailable' : leader && leader.totalTokens > 0 ? leader.model || 'Unspecified model' : covered ? 'No usage' : 'Unavailable');
-    setText('metric-model-note', data.scopeMode === 'installation' ? 'Model attribution unavailable' : leader && totals.totalTokens > 0 ? percentFormat.format(leader.totalTokens / totals.totalTokens) + ' of selected tokens' : covered ? 'No recorded tokens in this view' : 'Outside snapshot coverage');
+    setText('metric-tokens-note', covered ? count(totals.totalTokens) + (data.scopeMode === 'installation' ? ' installation tokens · all models' : ' recorded tokens') : 'Outside snapshot coverage');
+    const usageMessages = data.scopeMode === 'installation' && data.installationDetails?.requests?.status !== 'unavailable'
+      ? data.installationDetails.requests.daily.filter((row) => within(row.date, start, end)).reduce((sum, row) => sum + row.count, 0) : null;
+    if (data.scopeMode === 'installation') {
+      $('metric-calls-link').querySelector('.metric-label').textContent = 'Recorded usage records';
+      $('metric-calls-link').querySelector('.metric-action').textContent = 'View daily counts →';
+    }
+    setText('metric-calls', data.scopeMode === 'installation' ? usageMessages === null ? '—' : compact(usageMessages)
+      : covered && totals.requests !== null ? compact(totals.requests) : '—');
+    $('metric-calls').title = data.scopeMode === 'installation' ? 'Model-attributed usage records, not provider HTTP calls or agent runs' :
+      !covered ? 'Selected dates are outside snapshot coverage' : totals.requests === null ? 'Model entries unavailable' : count(totals.requests) + ' recorded model entries';
+    setText('metric-calls-note', data.scopeMode === 'installation'
+      ? usageMessages === null ? 'Count unavailable from retained usage' : 'Selected dates · not provider HTTP calls or agent runs'
+      : !covered ? 'Outside snapshot coverage' : totals.requests === null ? 'Unavailable from aggregate-only source' : 'Not verified provider HTTP calls');
+    const modelDaily = data.scopeMode === 'installation' && data.installationDetails?.models?.status !== 'unavailable'
+      ? data.installationDetails.models.daily.filter((row) => within(row.date, start, end)) : [];
+    const topModels = new Map();
+    for (const row of modelDaily) { const key = row.provider + '/' + row.model; topModels.set(key, (topModels.get(key) ?? 0) + row.totalTokens); }
+    const topModel = [...topModels].sort((a, b) => b[1] - a[1])[0];
+    if (data.scopeMode === 'installation') {
+      $('metric-model-link').href = topModel ? pageUrl('models', { model: topModel[0] }) : modelHref;
+      $('metric-model-link').querySelector('.metric-action').textContent = 'View attributed models →';
+    }
+    setText('metric-model', data.scopeMode === 'installation' ? topModel?.[0] ?? 'Unavailable' : leader && leader.totalTokens > 0 ? leader.model || 'Unspecified model' : covered ? 'No usage' : 'Unavailable');
+    setText('metric-model-note', data.scopeMode === 'installation' ? topModel
+      ? count(topModel[1]) + ' attributed tokens · selected dates' : 'Model attribution unavailable in selected dates'
+      : leader && totals.totalTokens > 0 ? percentFormat.format(leader.totalTokens / totals.totalTokens) + ' of selected tokens' : covered ? 'No recorded tokens in this view' : 'Outside snapshot coverage');
     const skillView = observationView('skills');
     const skillCount = skillView.entries.reduce((sum, skill) => sum + skill.count, 0);
     $('metric-skills-link').href = pageUrl('skills');
@@ -456,13 +557,308 @@
     const previousDay = state.days.findIndex((day) => day.date === selectedDate);
     state.selectedDay = previousDay < 0 ? Math.max(0, state.days.length - 1) : previousDay;
     renderTimeline();
-    if (data.scopeMode === 'installation') return;
+    if (data.scopeMode === 'installation') { renderInstallation(); return; }
     renderModels();
     renderHistory();
     renderUsageCharts();
     renderSkills();
     renderAgents();
     renderDetails();
+  }
+
+  function updateInstallationReceipt() {
+    if (state.data?.scopeMode !== 'installation') return;
+    const detail = state.data.installationDetails;
+    const modelStatus = $('installation-model-status');
+    if (!modelStatus.hidden) modelStatus.textContent = installationStatus(detail?.models, 'Model attribution') +
+      ' Model charts below use attributed records for the selected dates; installation headline totals remain separate.';
+    const agentNote = $('installation-agents').children[1];
+    if (agentNote) agentNote.textContent = installationStatus(detail?.agents, 'Agent attribution') +
+      ' Rows cover ' + (detail?.range ? detail.range.start + ' to ' + detail.range.end : 'an unavailable range') +
+      '; daily agent data is not supplied. These are not active-agent statuses or run counts.';
+    if (state.data.skillCatalog!=null) {
+      const catalogNote=$('installation-catalog-status');
+      if(catalogNote)catalogNote.textContent=installationCatalogHealth(state.data.catalogCoverage);
+    }
+    const skillNote = $('installation-skills').children[1];
+    if (skillNote) skillNote.textContent = installationSkillHealth(detail?.skills);
+    const activityNote = $('installation-activity').children[1];
+    if (activityNote) {
+      const messages = detail?.requests;
+      activityNote.textContent = 'Model-attributed retained records carrying usage; may include user or tool records and omit unknown model identity. Not HTTP requests, tasks, tool steps or agent runs. ' +
+        (messages?.status === 'unavailable' ? 'This count is unavailable.' : 'Detail status: ' + messages.status +
+          ' · ' + messages.cacheStatus + ' cache · sampled ' + fullDateFormat.format(new Date(messages.sampledAt)) + ' Zurich.');
+    }
+  }
+
+  function installationStatus(dimension, label) {
+    if (!dimension || dimension.status === 'unavailable') return label + ' unavailable from retained usage aggregates.';
+    const coverage = dimension.coverage;
+    const reconciliation = coverage?.reconciliation === 'source_ahead' ? 'Detail source exceeds the separate authoritative totals; do not add them.'
+      : coverage?.reconciliation === 'partial' ? count(coverage.unattributedTokens) + ' tokens not attributed to this dimension.' : 'Token totals reconcile.';
+    const cost = coverage?.costReconciliation === 'source_ahead' ? 'Detail cost exceeds the separate authoritative cost.'
+      : coverage?.costReconciliation === 'partial' ? currencyFormat.format(coverage.unattributedCostUsd) + ' cost not attributed.'
+      : coverage?.costReconciliation === 'unknown' ? 'Cost reconciliation unavailable.' : 'Cost reconciles.';
+    return label + ' · ' + dimension.status + ' · ' + (dimension.cacheStatus || 'unknown') + ' cache · ' + reconciliation + ' ' + cost +
+      ' Detail sampled ' + fullDateFormat.format(new Date(dimension.sampledAt)) + ' Zurich; report updated ' +
+      fullDateFormat.format(new Date(dimension.reportUpdatedAt)) + ' Zurich; cache refreshed ' +
+      fullDateFormat.format(new Date(dimension.refreshedAt)) + ' Zurich.';
+  }
+
+  function installationSkillHealth(skills) {
+    if (skills?.status !== 'partial') return 'Instruction-read observation unavailable; missing observations are not zero use.';
+    const coverage = skills.coverage;
+    return (skills.reason === 'observer_read_failed' ? 'Observer read failed; retained reads are still shown. ' : '') +
+      (coverage.freshness === 'stale' ? 'Observer health stale; retained reads are still shown.' : 'Observer health fresh; no recent reads can simply mean idle.') +
+      ' Last heartbeat ' + fullDateFormat.format(new Date(coverage.lastHeartbeatAt)) + ' Zurich. ' +
+      'Last successful read times are separate from observer health. Counts are known lower bounds.';
+  }
+
+  function installationPair(label, value) {
+    const item = element('div', 'installation-pair');
+    item.append(element('span', '', label), element('strong', '', value));
+    return item;
+  }
+
+  function renderInstallation() {
+    const detail = state.data.installationDetails;
+    const range = currentRange();
+    const m = detail?.models, a = detail?.agents, messages = detail?.requests;
+    const modelRows = m?.status !== 'unavailable' ? m.rows.filter((row) => !state.model || row.provider + '/' + row.model === state.model) : [];
+    const filteredDaily = m?.status !== 'unavailable' ? m.daily.filter((row) => within(row.date, range.start, range.end) &&
+      (!state.model || row.provider + '/' + row.model === state.model)) : [];
+    const totals = new Map();
+    for (const row of filteredDaily) {
+      const key = row.provider + '/' + row.model;
+      const value = totals.get(key) || { provider: row.provider, model: row.model, totalTokens: 0, recordedUsageMessages: 0, costUsd: 0, missingCost: false };
+      value.totalTokens += row.totalTokens;
+      value.recordedUsageMessages += row.recordedUsageMessages;
+      if (row.costUsd === null) value.missingCost = true;
+      else value.costUsd += row.costUsd;
+      totals.set(key, value);
+    }
+    const list = [...totals.values()].sort((x, y) => y.totalTokens - x.totalTokens);
+    setText('model-message-heading', 'Usage records');
+    setText('installation-model-caption', 'Attributed models in selected dates; not the installation total');
+    setText('installation-daily-caption', state.model ? 'Attributed daily tokens for selected model' : 'Authoritative daily installation token totals');
+    const modelStatus = $('installation-model-status'); modelStatus.hidden = false;
+    modelStatus.textContent = installationStatus(m, 'Model attribution') + ' Model charts below use attributed records for the selected dates; installation headline totals remain separate.';
+    const chart = $('model-chart'); chart.replaceChildren();
+    if (!list.length) chart.append(emptyState(m?.status === 'unavailable' ? 'Model attribution unavailable' : 'No attributed models in this view',
+      'The installation totals remain visible above. Try another date range or refresh.'));
+    else {
+      const top = list[0].totalTokens, sum = list.reduce((n, row) => n + row.totalTokens, 0);
+      for (const [i, row] of list.slice(0, 6).entries()) {
+        const id = row.provider + '/' + row.model;
+        const link = element('a', 'model-row'); link.href = pageUrl('models', { model: id });
+        const head = element('span', 'model-row-top');
+        head.append(element('span', 'model-name', id), element('span', 'model-percent', percentFormat.format(row.totalTokens / sum)));
+        const bar = svgElement('svg', { class: 'model-bar', viewBox: '0 0 300 6', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+        bar.append(svgElement('rect', { x: 0, y: 0, width: 300, height: 6, rx: 3, class: 'bar-track' }),
+          svgElement('rect', { x: 0, y: 0, width: 300 * row.totalTokens / top, height: 6, rx: 3, class: 'series-' + i % 6 }));
+        link.append(head, bar, element('span', 'model-row-bottom', count(row.totalTokens) + ' attributed tokens'));
+        chart.append(link);
+      }
+    }
+    setText('models-subtitle', 'Attributed tokens in selected dates · separate from installation totals');
+    setText('models-note', 'Retained usage records are model-attributed contributions, not provider HTTP calls. Model detail shows the selected dates and full snapshot range.');
+    if (!list.length) tableMessage($('model-table-body'), 5, 'No attributable model rows in selected dates.');
+    else $('model-table-body').replaceChildren(...list.map((row) => {
+      const line = tableRow(['', row.provider, count(row.totalTokens), count(row.recordedUsageMessages),
+        row.missingCost ? 'Unavailable' : currencyFormat.format(row.costUsd)]);
+      const id = row.provider + '/' + row.model;
+      const link = element('a', 'text-link', row.model); link.href = pageUrl('models', { model: id });
+      line.children[0].append(link); return line;
+    }));
+    const selected = queryValue('model');
+    $('model-detail').hidden = !selected;
+    if (selected) {
+      const row = modelRows.find((item) => item.provider + '/' + item.model === selected);
+      const panel = $('model-detail'); panel.replaceChildren();
+      if (row) {
+        panel.append(element('h2', '', selected), element('p', 'fine-print', 'Attributed usage · selected dates ' + formatRange(range.start, range.end) +
+          '. Full snapshot ' + detail.range.start + ' to ' + detail.range.end + '. No per-day token category buckets are supplied.'));
+        const selectedDays = filteredDaily.filter((item) => item.provider + '/' + item.model === selected);
+        const selection = list.find((item) => item.provider + '/' + item.model === selected);
+        panel.append(installationPair('Selected-date attributed tokens', count(selection?.totalTokens ?? 0)),
+          installationPair('Snapshot-range attributed tokens', count(row.totalTokens)),
+          installationPair('Snapshot-range cost', row.costUsd === null ? 'Unavailable' : currencyFormat.format(row.costUsd)),
+          installationPair('Recorded usage records', count(row.recordedUsageMessages)));
+        const days = element('ul', 'detail-records');
+        for (const day of selectedDays) days.append(element('li', '', day.date + ' · ' + count(day.totalTokens) + ' tokens · ' +
+          count(day.recordedUsageMessages) + ' usage records · ' + (day.costUsd === null ? 'cost unavailable' : currencyFormat.format(day.costUsd))));
+        panel.append(days);
+      } else panel.append(emptyState('Model detail unavailable', 'The selected model has no public attributed row.'));
+    }
+    const agentBox = $('installation-agents'); agentBox.hidden = false; agentBox.replaceChildren();
+    agentBox.append(element('h2', '', 'Agent attribution'));
+    agentBox.append(element('p', 'fine-print', installationStatus(a, 'Agent attribution') +
+      ' Rows cover ' + (detail?.range ? detail.range.start + ' to ' + detail.range.end : 'an unavailable range') +
+      '; daily agent data is not supplied. These are not active-agent statuses or run counts.'));
+    const agentId = queryValue('agent');
+    const agents = a?.status !== 'unavailable' ? [...a.rows].sort((x, y) => y.totalTokens - x.totalTokens || x.name.localeCompare(y.name) || x.id.localeCompare(y.id)) : [];
+    const shown = agentId ? agents.filter((row) => row.id === agentId) : agents;
+    if (!shown.length) agentBox.append(emptyState(agentId ? 'Agent detail unavailable' : 'Agent attribution unavailable',
+      'No approved attributed agent rows are available; the installation total is separate.'));
+    if (shown.length) {
+      const heading = element('h3', 'agent-chart-heading', 'Attributed tokens · full snapshot range');
+      const rangeLabel = element('p', 'agent-chart-range', detail.range.start + ' to ' + detail.range.end + ' · Europe/Zurich');
+      agentBox.append(heading, rangeLabel);
+      const chart = element('div', 'agent-token-chart');
+      const max = Math.max(1, ...agents.map((row) => row.totalTokens));
+      for (const row of shown) {
+        const item = element(agentId ? 'div' : 'a', 'agent-token-row');
+        if (!agentId) item.href = pageUrl('agents', { agent: row.id });
+        const label = element('span', 'agent-token-label');
+        label.append(element('strong', '', row.name), element('span', 'agent-token-value', count(row.totalTokens) + ' attributed tokens'));
+        const track = element('span', 'agent-token-track'); track.setAttribute('aria-hidden', 'true');
+        const bar = element('span', 'agent-token-fill'); bar.style.width = 100 * row.totalTokens / max + '%';
+        track.append(bar);
+        item.append(label, track, element('span', 'agent-token-cost', row.costUsd === null ? 'Cost unavailable' : currencyFormat.format(row.costUsd) + ' reported cost'));
+        chart.append(item);
+      }
+      agentBox.append(chart);
+    }
+    const inventoryFocus=document.activeElement?.id==='installation-skill-search' ? document.activeElement : null;
+    const selection=inventoryFocus?[inventoryFocus.selectionStart,inventoryFocus.selectionEnd]:null;
+    renderInstallationSkills(detail?.skills);
+    renderInstallationInventory(detail?.skills);
+    if(inventoryFocus){const input=$('installation-skill-search');input.focus();if(selection?.every(Number.isInteger))input.setSelectionRange?.(...selection);}
+    const activity = $('installation-activity'); activity.hidden = false; activity.replaceChildren();
+    activity.append(element('h2', '', 'Recorded usage records'), element('p', 'fine-print',
+      'Model-attributed retained records carrying usage; may include user or tool records and omit unknown model identity. Not HTTP requests, tasks, tool steps or agent runs. ' +
+      (messages?.status === 'unavailable' ? 'This count is unavailable.' : 'Detail status: ' + messages.status +
+        ' · ' + messages.cacheStatus + ' cache · sampled ' + fullDateFormat.format(new Date(messages.sampledAt)) + ' Zurich.')));
+    if (messages?.status !== 'unavailable') {
+      const filtered = messages.daily.filter((row) => within(row.date, range.start, range.end));
+      activity.append(installationPair('Selected dates', count(filtered.reduce((n, row) => n + row.count, 0))),
+        installationPair('Full snapshot range · ' + detail.range.start + ' to ' + detail.range.end, count(messages.count)));
+      const daily = element('ul', 'detail-records');
+      for (const row of filtered) daily.append(element('li', '', row.date + ' · ' + count(row.count) + ' recorded usage records'));
+      activity.append(daily);
+    }
+  }
+
+  function installationCatalogHealth(coverage) {
+    if (!coverage) return 'Catalog receipt unavailable.';
+    return coverage.agents.map(a=>a.agentId+': '+a.status+(a.sampledAt?' (sampled '+fullDateFormat.format(new Date(a.sampledAt))+' Zurich)':'')).join(' · ')+
+      '. Unreviewed agents excluded: '+count(coverage.excludedAgentCount)+'. Unreviewed skill descriptors excluded: '+count(coverage.unreviewedSkillCount)+'.';
+  }
+
+  function renderInstallationInventory(skills) {
+    const box=$('installation-skills'), catalog=state.data.skillCatalog, coverage=state.data.catalogCoverage;
+    const section=element('section','installation-skill-inventory');
+    section.append(element('h2','','Installed skill inventory'));
+    if (!Array.isArray(catalog)) {
+      section.append(element('p','fine-print','Installed inventory unavailable. This is independent of instruction-read observation.'));
+      box.append(section); return;
+    }
+    section.append(element('p','fine-print','Reviewed configured-agent catalogs from skills.status · '+(coverage?.status || 'unknown')+
+      '. Installed, eligible and visible describe availability, not use. Catalogs refresh with the five-minute collector; failed reads retain explicitly stale metadata.'));
+    if (coverage) {
+      const receipt=element('p','fine-print',installationCatalogHealth(coverage));receipt.setAttribute('id','installation-catalog-status');section.append(receipt);
+    }
+    if (skills?.coverage?.attributionStartedAt) section.append(element('p','fine-print',
+      'Active observation and agent attribution started '+fullDateFormat.format(new Date(skills.coverage.attributionStartedAt))+
+      ' Zurich. Initialization alone is not active monitoring; earlier coverage is incomplete. Historical and missing-agent reads remain unattributed.'));
+    const label=element('label','fine-print','Search installed skills');label.setAttribute('for','installation-skill-search');
+    const search=element('input','');search.setAttribute('id','installation-skill-search');search.setAttribute('type','search');search.setAttribute('aria-label','Search installed skills');
+    search.value=state.installationSkillsQuery || '';
+    const scroll=element('div','table-scroll');scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Installed skills, reads and agents');scroll.setAttribute('tabindex','0');
+    const table=element('table','data-table'),head=element('thead'),heading=element('tr');
+    table.append(element('caption','','Installed skills across reviewed configured agents; counts use selected dates and are best-effort lower bounds'));
+    for(const title of ['Skill','Instruction reads','Agents observed using it','Available to configured agents']){const th=element('th','',title);th.setAttribute('scope','col');heading.append(th);}
+    head.append(heading);table.append(head);
+    const body=element('tbody','');body.setAttribute('id','installation-skill-inventory-rows');table.append(body);scroll.append(table);
+    const range=currentRange(), observed=skills?.status==='partial', names=new Map();
+    for(const row of catalog){const rows=names.get(row.name)??[];rows.push(row);names.set(row.name,rows);}
+    const draw=()=>{
+      const query=search.value.trim().toLocaleLowerCase();state.installationSkillsQuery=search.value;
+      const selected=[...names].filter(([name,rows])=>!query||(name+' '+rows.map(r=>r.description??'').join(' ')).toLocaleLowerCase().includes(query)).sort(([a],[b])=>a.localeCompare(b));
+      body.replaceChildren(...selected.map(([name,rows])=>{
+        const days=observed?skills.daily.filter(r=>r.name===name&&within(r.date,range.start,range.end)):[];
+        const total=days.reduce((n,r)=>n+r.count,0), agents=new Map();
+        for(const r of observed?skills.agentDaily??[]:[]) if(r.name===name&&within(r.date,range.start,range.end)) agents.set(r.agentId,(agents.get(r.agentId)??0)+r.count);
+        const assigned=[...agents.values()].reduce((n,c)=>n+c,0);
+        const used=!observed?'Reads unavailable':skills.agentDaily==null?'Agent attribution unavailable':
+          [...agents].sort(([a],[b])=>a.localeCompare(b)).map(([id,c])=>id+': '+count(c)+' reads').join('; ')+(total>assigned?'; '+count(total-assigned)+' reads without agent attribution':'') || 'No agents observed; not a zero-use claim';
+        const line=tableRow([name,observed?(total?count(total)+' reads':'No observed reads; not zero use'):'Reads unavailable',used,
+          rows.map(r=>r.agentId+': '+(r.eligible===null?'eligibility unknown':r.eligible?'eligible':'not eligible')+
+            (r.disabled===true?', disabled':'')+(r.modelVisible===false?', not model-visible':'')+
+            (coverage?.agents.find(a=>a.agentId===r.agentId)?.status==='stale'?' [stale]':'')).join('; ')]);
+        const description=rows.find(r=>r.description)?.description;
+        if(description)line.children[0].append(element('p','fine-print',description));
+        return line;
+      }));
+      if(!selected.length)tableMessage(body,4,'No matching installed skills. Clear the search to show all reviewed skills.');
+    };
+    search.addEventListener('input',draw);draw();section.append(label,search,scroll);box.append(section);
+  }
+
+  function renderInstallationSkills(skills) {
+    const box = $('installation-skills'); box.hidden = false; box.replaceChildren();
+    if (skills?.status !== 'partial') {
+      box.append(element('h2', '', 'Skill reads unavailable'), element('p', 'fine-print',
+        skills?.reason === 'no_installation_skill_instrumentation'
+          ? 'Installation-wide named skill instruction reads have no supported instrumentation enabled. Observation is not enabled; this is not a navigation failure or zero skill use. No count or skill catalog is inferred from tokens or agents.'
+          : 'No usable named skill instruction-read observation is available. Missing evidence is not zero use.'));
+      return;
+    }
+    const coverage = skills.coverage;
+    const range = currentRange();
+    const daily = skills.daily.filter((row) => within(row.date, range.start, range.end));
+    const byName = new Map();
+    for (const day of daily) {
+      const entry = byName.get(day.name) || { name: day.name, count: 0, lastDate: day.date };
+      entry.count += day.count;
+      if (day.date > entry.lastDate) entry.lastDate = day.date;
+      byName.set(day.name, entry);
+    }
+    const rowsByName = new Map(skills.rows.map((row) => [row.name, row]));
+    const entries = [...byName.values()].map((entry) => {
+      const last = rowsByName.get(entry.name).lastUsedAt;
+      return { ...entry, lastLabel: dateKey(last) === entry.lastDate
+        ? fullDateFormat.format(new Date(last)) + ' Zurich' : entry.lastDate + ' (Europe/Zurich)' };
+    }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    box.append(element('h2', '', 'Skill instruction reads'), element('p', 'fine-print', installationSkillHealth(skills)),
+      element('p', 'fine-print', 'Successful named skill instruction reads only, not completed workflows. ' +
+        (coverage.activationStartedAt ? 'Initialization receipt '+fullDateFormat.format(new Date(coverage.observationStartedAt))+
+          ' Zurich; active observation for this instrumentation started '+fullDateFormat.format(new Date(coverage.activationStartedAt)) :
+          'Best-effort observation since '+fullDateFormat.format(new Date(coverage.observationStartedAt))) + ' Zurich; no historical backfill. ' +
+        'Selected dates: ' + range.start + ' to ' + range.end + ' (Europe/Zurich). Model filters do not apply. ' +
+        'Counts can be incomplete during observer gaps.'));
+    if (!entries.length) {
+      box.append(emptyState('No observed reads in selected dates',
+        'No successful named instruction reads were recorded in this view. This is not a zero-use or completed-workflow claim; check observation start, health and gaps.'));
+      return;
+    }
+    const chart = element('div', 'model-chart installation-skill-chart');
+    const max = entries[0].count;
+    for (const [index, entry] of entries.slice(0, 8).entries()) {
+      const item = element('div', 'model-row');
+      const heading = element('span', 'model-row-top');
+      heading.append(element('span', 'model-name', entry.name), element('span', 'model-amount', count(entry.count) + ' reads'));
+      const bar = svgElement('svg', { class: 'model-bar', viewBox: '0 0 300 6', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+      bar.append(svgElement('rect', { x: 0, y: 0, width: 300, height: 6, rx: 3, class: 'bar-track' }),
+        svgElement('rect', { x: 0, y: 0, width: 300 * entry.count / max, height: 6, rx: 3, class: 'series-' + index % 6 }));
+      item.append(heading, bar, element('span', 'model-row-bottom', 'Last observed in selected dates: ' + entry.lastLabel));
+      chart.append(item);
+    }
+    box.append(chart);
+    const disclosure = element('details', 'table-disclosure');
+    disclosure.append(element('summary', '', 'View all ' + count(entries.length) + ' named skills'));
+    const scroll = element('div', 'table-scroll'); scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', 'Named skill instruction read counts'); scroll.setAttribute('tabindex', '0');
+    const table = element('table', 'data-table');
+    table.append(element('caption', '', 'All named skill reads in selected dates; bars show up to eight'));
+    const head = element('thead'); const headRow = element('tr');
+    for (const title of ['Skill', 'Successful instruction reads', 'Last observed date']) {
+      const cell = element('th', '', title); cell.setAttribute('scope', 'col'); headRow.append(cell);
+    }
+    head.append(headRow); table.append(head);
+    const body = element('tbody');
+    body.append(...entries.map((entry) => tableRow([entry.name, count(entry.count), entry.lastLabel])));
+    table.append(body); scroll.append(table); disclosure.append(scroll); box.append(disclosure);
   }
 
   function renderTimeline() {
@@ -520,7 +916,8 @@
     state.selectedDay = Math.min(state.days.length - 1, Math.max(0, index));
     const day = state.days[state.selectedDay];
     const coordinates = state.chartCoordinates[state.selectedDay];
-    const phrase = formatDay(day.date, true) + ': ' + count(day.totalTokens) + ' tokens, ' + (day.requests === null ? 'model entries unavailable' : count(day.requests) + ' recorded model entries');
+    const phrase = formatDay(day.date, true) + ': ' + count(day.totalTokens) + ' tokens' +
+      (state.data?.scopeMode === 'installation' ? '' : ', ' + (day.requests === null ? 'model entries unavailable' : count(day.requests) + ' recorded model entries'));
     $('timeline-chart').setAttribute('aria-valuenow', String(state.selectedDay));
     $('timeline-chart').setAttribute('aria-valuetext', phrase);
     for (const id of ['chart-halo', 'chart-selection']) {
@@ -531,7 +928,8 @@
     $('chart-guide').setAttribute('x2', coordinates.x);
     setText('chart-date', formatDay(day.date, true));
     setText('chart-value', count(day.totalTokens) + ' tokens');
-    setText('chart-calls', day.requests === null ? 'Model entries unavailable' : count(day.requests) + ' model entries');
+    setText('chart-calls', state.data?.scopeMode === 'installation' ? 'Token totals; messages are shown on Activity' :
+      day.requests === null ? 'Model entries unavailable' : count(day.requests) + ' model entries');
     $('chart-previous').disabled = state.selectedDay === 0;
     $('chart-next').disabled = state.selectedDay === state.days.length - 1;
     if (shouldAnnounce) announce(phrase);
@@ -797,7 +1195,11 @@
   function restoreFilters() {
     const period = Number(queryValue('period'));
     state.period = [1, 7, 30].includes(period) ? period : 7;
-    state.model = state.data?.scopeMode === 'installation' ? '' : queryValue('filter');
+    const requestedModel = queryValue('filter');
+    const availableModels = state.data?.scopeMode === 'installation'
+      ? state.data.installationDetails?.models?.rows?.map((row) => row.provider + '/' + row.model) ?? []
+      : [...new Set([...(state.data?.daily ?? []).map((row) => row.model), ...(state.data?.requests ?? []).map((row) => row.model)])];
+    state.model = availableModels.includes(requestedModel) ? requestedModel : '';
     $('model-filter').value = state.model;
     document.querySelectorAll('[data-period]').forEach((item) => item.setAttribute('aria-pressed', String(Number(item.dataset.period) === state.period)));
     $('skills-search').value = currentPage() === 'skills' ? queryValue('q') : '';
@@ -951,8 +1353,8 @@
       if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     });
     const installation = state.data?.scopeMode === 'installation';
-    $('global-filters').hidden = page === 'graft' || installation && !['overview', 'models'].includes(page);
-    $('model-control').hidden = installation || !['overview', 'models'].includes(page);
+    $('global-filters').hidden = page === 'graft' || installation && !['overview', 'models', 'skills'].includes(page);
+    $('model-control').hidden = !['overview', 'models'].includes(page) || installation && state.data?.installationDetails?.models?.status === 'unavailable';
     for (const kind of ['agents', 'skills']) $(kind + '-usage-panel').hidden = page === kind && !!queryValue(kind === 'agents' ? 'agent' : 'skill');
     $('models-overview').hidden = page === 'models' && !installation && !!queryValue('model');
     $('agents-list').hidden = page === 'agents' && !!queryValue('agent');
@@ -960,7 +1362,8 @@
     $('skills-search').parentNode && ($('skills-search').parentNode.hidden = page === 'skills' && !!queryValue('skill'));
     $('history').hidden = page === 'activity' && !!(queryValue('task') || queryValue('run'));
     if (installation) {
-      for (const id of ['model-detail', 'agent-detail', 'skill-detail', 'activity-detail']) $(id).hidden = true;
+      for (const id of ['agent-detail', 'skill-detail', 'activity-detail']) $(id).hidden = true;
+      $('model-detail').hidden = !queryValue('model');
     } else renderDetails();
     const isDetail = (page === 'models' && queryValue('model')) || (page === 'agents' && queryValue('agent')) ||
       (page === 'skills' && queryValue('skill')) || (page === 'activity' && (queryValue('task') || queryValue('run')));
@@ -1090,6 +1493,5 @@
     else { const usage = refreshVisibleUsage(); loadActiveAgents(); return usage; }
   });
   renderRoute(false);
-  loadUsage();
-  loadActiveAgents();
+  loadUsage().then(() => loadActiveAgents());
 })();

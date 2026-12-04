@@ -1,3 +1,4 @@
+import {readSnapshotFile,serializeSnapshot} from './snapshot-budget.mjs';
 import { executeUntilClosed } from './process-reader.mjs';
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
@@ -11,6 +12,7 @@ import {
 } from './telemetry.mjs';
 
 import { buildDetails, DETAIL_LIMITS, readPublicMetadata, sessionDetails } from './details.mjs';
+import { mergeInstallationCatalog } from './installation-catalog.mjs';
 import { collectInstallation } from './installation-usage.mjs';
 
 export const CONVERSATION_AGENTS = Object.freeze(['main', 'dev-builder', 'dev-ui', 'dev-content', 'dev-scout', 'dev-review', 'dev-qa', 'dev-security']);
@@ -58,11 +60,16 @@ export function validateConfig(raw) {
     if (typeof raw[name] !== 'string' || !path.isAbsolute(raw[name]) || /[\u0000-\u001f]/u.test(raw[name])) fail('INVALID_OBSERVER_PATH');
     optional[name] = path.resolve(raw[name]);
   }
+  if (raw.skillObservationScope !== undefined) {
+    if (raw.skillObservationScope !== 'installation' || optional.scopeMode !== 'installation' || !optional.allowlistPath || !optional.skillEventsPath) fail('INVALID_SKILL_OBSERVATION_SCOPE');
+    optional.skillObservationScope = 'installation';
+  }
   if (raw.scopeLabel !== undefined) {
     if (typeof raw.scopeLabel !== 'string' || !raw.scopeLabel.trim() || raw.scopeLabel.length > 100 || /[\u0000-\u001f<>]/u.test(raw.scopeLabel)) fail('INVALID_SCOPE_LABEL');
     optional.scopeLabel = raw.scopeLabel;
   }
-  const paths = [path.resolve(raw.snapshotPath), optional.allowlistPath, optional.skillEventsPath].filter(Boolean);
+  const paths = [path.resolve(raw.snapshotPath), optional.allowlistPath, optional.skillEventsPath,
+    ...(optional.skillObservationScope ? ['.status.json','.initialized','.lock'].map(suffix=>optional.skillEventsPath+suffix) : [])].filter(Boolean);
   if (new Set(paths).size !== paths.length || (typeof raw.authPath === 'string' && paths.includes(path.resolve(raw.authPath)))) fail('PRIVATE_PATH_CONFLICT');
   // Sign-in/auth contents are never read. Extra service settings are not collector settings.
   return { rootSessionKey: raw.rootSessionKey, projectId: raw.projectId, snapshotPath: raw.snapshotPath, lookbackDays, ...optional };
@@ -81,7 +88,7 @@ export async function readConfig(configPath) {
     const stat = await fs.stat(real);
     if (!stat.isFile() || (stat.mode & 0o077) !== 0 || stat.size > 65536) fail('CONFIG_MUST_BE_PRIVATE');
     const config = validateConfig(JSON.parse(await fs.readFile(real, 'utf8')));
-    if ([config.snapshotPath, config.allowlistPath, config.skillEventsPath].filter(Boolean).some((name) => path.resolve(name) === real)) fail('SNAPSHOT_CANNOT_REPLACE_CONFIG');
+    if ([config.snapshotPath, config.allowlistPath, config.skillEventsPath, ...(config.skillObservationScope ? ['.status.json','.initialized','.lock'].map(suffix=>config.skillEventsPath+suffix) : [])].filter(Boolean).some((name) => path.resolve(name) === real)) fail('SNAPSHOT_CANNOT_REPLACE_CONFIG');
     return config;
   } catch (error) {
     if (error instanceof CollectionError) throw error;
@@ -332,7 +339,8 @@ export async function collectSnapshot(rawConfig, {
   const allConversations = config.scopeMode === 'all-conversations';
   limits = { ...LIMITS, ...limits };
   const range = makeRange(now, config.lookbackDays);
-  if (config.scopeMode === 'installation') return collectInstallation(config, { rpc, clock: observationClock, range, writeAllowlist });
+  if (config.scopeMode === 'installation') return collectInstallation(config, { rpc, clock: observationClock, range, writeAllowlist,
+    catalogRpc: rpc === gatewayRpc ? (method, params) => gatewayRpc(method, params, undefined, {timeout:4000,maxBuffer:1024*1024}) : rpc });
   const discover = async () => {
     let discovered;
     try { discovered = await discoverSessions(config, rpc, limits); }
@@ -397,6 +405,7 @@ export async function collectSnapshot(rawConfig, {
     coverage: { ...snapshot.coverage, details: detailSnapshot.coverage } };
 }
 export async function writeSnapshotAtomic(snapshotPath, snapshot, io = fs) {
+  const body=serializeSnapshot(snapshot,true); // Refuse oversize before touching any previous file.
   const temporary = snapshotPath + '.tmp-' + randomUUID();
   let handle;
   let created = false;
@@ -407,7 +416,7 @@ export async function writeSnapshotAtomic(snapshotPath, snapshot, io = fs) {
     } catch (error) { if (error.code !== 'ENOENT') throw error; }
     handle = await io.open(temporary, 'wx', 0o600);
     created = true;
-    await handle.writeFile(JSON.stringify(snapshot) + '\n', 'utf8');
+    await handle.writeFile(body, 'utf8');
     await handle.sync();
     await handle.close(); handle = null;
     await io.rename(temporary, snapshotPath);
@@ -420,6 +429,14 @@ export async function writeSnapshotAtomic(snapshotPath, snapshot, io = fs) {
 }
 export async function run(config, dependencies = {}) {
   const snapshot = await collectSnapshot(config, dependencies);
+  if (config.scopeMode === 'installation' && snapshot.catalogCoverage?.status !== 'available') {
+    let previous;
+    try {
+      const body=await readSnapshotFile(config.snapshotPath,{privateOnly:true});
+      if(body)previous=JSON.parse(body);
+    } catch { /* Catalog backup failure does not invalidate installation accounting. */ }
+    Object.assign(snapshot, mergeInstallationCatalog(snapshot, previous, new Date(snapshot.generatedAt)));
+  }
   await (dependencies.writeSnapshot ?? writeSnapshotAtomic)(config.snapshotPath, snapshot);
   return snapshot;
 }

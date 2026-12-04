@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-const allowedPath = value => typeof value === 'string' && /^usage-dashboard\/(?:plugin|public|scripts|src|test|graft-integration)\/[a-zA-Z0-9_.-]+\.(?:js|mjs)$/u.test(value);
+export const allowedPath = value => typeof value === 'string' && /^usage-dashboard\/(?:plugin|public|scripts|src|test|graft-integration)\/[a-zA-Z0-9_.-]+\.(?:js|mjs)$/u.test(value);
 const safeName = value => typeof value === 'string' && /^[a-zA-Z_$][a-zA-Z0-9_$.-]{0,199}$/u.test(value) && !/^(?:sk-|ghp_|github_pat_|eyJ)/u.test(value);
 const kinds = new Set(['file', 'function', 'method', 'class', 'interface', 'type', 'enum', 'variable']);
 const relations = new Set(['contains', 'imports', 'calls', 'references', 'extends', 'implements']);
@@ -33,7 +33,7 @@ export function sanitizeGraph(input, { sourceRevision, generatedAt = new Date().
     edges.push(Object.fromEntries(['source', 'target', 'relation', 'confidence'].map(key => [key, row[key]])));
   }
   return { meta: { generator: 'Graft @nanonets/graft 0.21.1 structural build', sourceRevision, generatedAt,
-    scope: 'All ' + files.length + ' supported JavaScript source/test files currently in HSG Battle Arena; implemented code is usage-dashboard only. Documentation, HTML/CSS assets and configuration are not structural nodes. No battle-game implementation exists.',
+    scope: 'Sanitized usage-dashboard JavaScript source/tests only (fixed reviewed allowlist); game, architecture-dashboard, documentation, assets, configuration and runtime telemetry are excluded.',
     fileCount: files.length, nodeCount: nodes.length, edgeCount: edges.length, omittedExternalEdges: input.edges.length - edges.length }, nodes, edges };
 }
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

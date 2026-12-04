@@ -12,7 +12,7 @@ test('disconnected HTTP visitor does not start another collector or cancel a sha
   const started = new Promise(resolve => { admitted = resolve; });
   const totals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 99, totalCost: 0, missingCostEntries: 0 };
   const source = createLiveUsageSource({ scopeMode: 'installation', snapshotPath: '/private/snapshot.json', lookbackDays: 1 }, {
-    rpc: async () => { calls++; admitted(); await new Promise(resolve => { release = resolve; });
+    rpc: async method => { if (method === 'sessions.usage') throw new Error('Optional details unavailable'); calls++; admitted(); await new Promise(resolve => { release = resolve; });
       return { updatedAt: now, cacheStatus: { status: 'fresh', refreshedAt: now }, totals, daily: [{ date: day, ...totals }] }; }
   });
   const server = createServer(async (_, res) => {

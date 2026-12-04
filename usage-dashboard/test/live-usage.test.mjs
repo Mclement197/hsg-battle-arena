@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createLiveUsageSource, createSharedGatewayReader, readSnapshotFile, USAGE_TIMEOUT_MS } from '../src/live-usage.mjs';
 import { gatewayRpc } from '../src/collect.mjs';
 import { installationSnapshot } from '../src/installation-usage.mjs';
+import { SNAPSHOT_MAX_BYTES } from '../src/snapshot-budget.mjs';
 import { handle, publicSnapshot } from '../src/handler.mjs';
 const at = Date.parse('2026-10-13T12:00:00Z');
 const config = { scopeMode: 'installation', snapshotPath: '/private/snapshot.json', lookbackDays: 1 };
@@ -18,7 +19,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
 
 test('100 simultaneous visitors share exactly one aggregate read; no work without demand', async () => {
   let time = at, calls = 0, release, active = 0, peak = 0;
-  const source = createLiveUsageSource(config, { clock: () => time, rpc: async (method, params) => {
+  const source = createLiveUsageSource(config, { clock: () => time, rpc: async (method, params) => { if (method === 'sessions.usage') throw new Error('Optional details unavailable');
     calls++; active++; peak = Math.max(peak, active);
     assert.equal(method, 'usage.cost');
     assert.deepEqual(params, { startDate: range.start, endDate: range.end, mode: 'specific', timeZone: range.timeZone, agentScope: 'all' });
@@ -43,7 +44,7 @@ test('100 simultaneous visitors share exactly one aggregate read; no work withou
 
 test('revision deduplicates unchanged totals while sampling and source receipts advance', async () => {
   let time = at, n = 1, calls = 0;
-  const source = createLiveUsageSource(config, { clock: () => time, rpc: async () => { calls++; return report(time, n); } });
+  const source = createLiveUsageSource(config, { clock: () => time, rpc: async method => { if (method === 'sessions.usage') throw new Error('Optional details unavailable'); calls++; return report(time, n); } });
   const first = await parse(source); time += 5000;
   const unchanged = await parse(source);
   assert.equal(unchanged.live.revision, first.live.revision);
@@ -56,7 +57,7 @@ test('revision deduplicates unchanged totals while sampling and source receipts 
 
 test('failures preserve last good totals and timestamps; backoff caps at 60 seconds and recovers', async () => {
   let time = at, calls = 0, failing = false;
-  const source = createLiveUsageSource(config, { clock: () => time, rpc: () => {
+  const source = createLiveUsageSource(config, { clock: () => time, rpc: method => { if (method === 'sessions.usage') throw new Error('Optional details unavailable');
     calls++; if (failing) throw new Error('SECRET FORBIDDEN'); return report(time);
   } });
   const good = await parse(source); failing = true; time += 5000;
@@ -89,7 +90,7 @@ test('timed-out reader aborts, returns prior good data and cannot spawn competin
 });
 
 test('private baseline is read once, non-installation or invalid data never substitutes for aggregate authorization', async () => {
-  for (const seed of ['{', JSON.stringify({ scopeMode: 'scoped' }), 'x'.repeat(1048577)]) {
+  for (const seed of ['{', JSON.stringify({ scopeMode: 'scoped' }), 'x'.repeat(SNAPSHOT_MAX_BYTES+1)]) {
     let reads = 0, calls = 0;
     const source = createLiveUsageSource(config, { clock: () => at, readSeed: async () => { reads++; return seed; },
       rpc: async method => { calls++; assert.equal(method, 'usage.cost'); throw new Error('denied'); } });
@@ -100,7 +101,7 @@ test('private baseline is read once, non-installation or invalid data never subs
 });
 
 test('public endpoint keeps host/path/method isolation and projects metadata without private extensions', async () => {
-  const source = createLiveUsageSource(config, { clock: () => at, rpc: async () => report() });
+  const source = createLiveUsageSource(config, { clock: () => at, rpc: async method => { if (method === 'sessions.usage') throw new Error('Optional details unavailable'); return report(); } });
   const data = await parse(source); data.live.secret = 'PRIVATE'; data.source.secret = 'SECRET';
   const env = { USAGE: { get: async () => JSON.stringify(data) } };
   const response = await handle(new Request('https://afp.mclement.ch/usage/api/usage?agentId=foreign&force=true'), env);
@@ -150,7 +151,7 @@ test('usage and active endpoints share one child slot, a bounded queue and cance
 test('degraded source adopts newer five-minute backup with original clocks, never an older backup', async () => {
   let time = at, body = JSON.stringify(installationSnapshot(report(), range, new Date(at))), reads = 0;
   const source = createLiveUsageSource(config, { clock: () => time, readSeed: async () => { reads++; return body; },
-    rpc: async () => { throw new Error('denied'); } });
+    rpc: async method => { if (method === 'sessions.usage') throw new Error('Optional details unavailable'); throw new Error('denied'); } });
   const first = await parse(source); time += 300000;
   const backup = installationSnapshot(report(time, 2), range, new Date(time)); body = JSON.stringify(backup);
   const recovered = await parse(source);
@@ -165,7 +166,7 @@ test('degraded source adopts newer five-minute backup with original clocks, neve
 test('missing startup backup recovers on a bounded later read while aggregate RPC remains denied', async () => {
   let time = at, body = null, reads = 0;
   const source = createLiveUsageSource(config, { clock: () => time, readSeed: async () => { reads++; return body; },
-    rpc: async () => { throw new Error('denied'); } });
+    rpc: async method => { if (method === 'sessions.usage') throw new Error('Optional details unavailable'); throw new Error('denied'); } });
   assert.equal(await source.get(), null);
   body = JSON.stringify(installationSnapshot(report(at + 300000, 3), range, new Date(at + 300000)));
   for (let i = 0; i < 100; i++) await source.get(); assert.equal(reads, 1);
@@ -183,7 +184,7 @@ test('backup file reads refuse symlinks, directories and oversized files before 
     const file = dir + '/snapshot'; await writeFile(file, '{}');
     assert.equal(await readSnapshotFile(file), '{}'); assert.equal(await readSnapshotFile(dir + '/missing'), null);
     await symlink(file, dir + '/link'); await assert.rejects(readSnapshotFile(dir + '/link'));
-    await assert.rejects(readSnapshotFile(dir)); await writeFile(file, 'x'.repeat(1048577));
+    await assert.rejects(readSnapshotFile(dir)); await writeFile(file, 'x'.repeat(SNAPSHOT_MAX_BYTES+1));
     await assert.rejects(readSnapshotFile(file));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

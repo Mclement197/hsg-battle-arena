@@ -1,0 +1,705 @@
+{
+  "deployment": {
+    "restartedService": "afp-usage.service",
+    "restartedAt": "2026-10-13T17:37:04+02:00",
+    "unitAndPathDropIn": "inspected and unchanged; SHA-256 check passed",
+    "configurationTimersGateway": "unchanged",
+    "serviceBefore": "ActiveEnterTimestamp=Tue 2026-10-13 16:51:51 CEST\nMainPID=235381\nNRestarts=0\nMemoryCurrent=25305088\nMemoryPeak=136667136\nMemoryMax=268435456\n",
+    "serviceAfterProbe": "ActiveState=active\nSubState=running\nActiveEnterTimestamp=Tue 2026-10-13 17:37:04 CEST\nMainPID=248943\nNRestarts=0\nMemoryCurrent=25210880\nMemoryPeak=134377472\nMemoryMax=268435456\n",
+    "serviceFinal": "ActiveState=active\nSubState=running\nActiveEnterTimestamp=Tue 2026-10-13 17:37:04 CEST\nMainPID=248943\nNRestarts=0\nMemoryCurrent=87695360\nMemoryPeak=138334208\nMemoryMax=268435456\n",
+    "memoryEventsFinal": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\n"
+  },
+  "verification": {
+    "npmTest": {
+      "passed": 211,
+      "failed": 0,
+      "durationMs": 1981.069766
+    },
+    "syntaxChecks": [
+      "public/app.js",
+      "src/server.mjs",
+      "src/installation-details.mjs"
+    ],
+    "publicSmoke": "passed; health/page/anonymous API 200; all six page routes; removed POST auth endpoints and private files 404",
+    "gitDiffCheck": "passed"
+  },
+  "publicEvidence": {
+    "startedAt": "2026-10-13T15:38:22.284Z",
+    "samples": [
+      {
+        "observedAt": "2026-10-13T15:38:24.090Z",
+        "http": 200,
+        "latencyMs": 1803,
+        "generatedAt": "2026-10-13T15:38:23.180Z",
+        "live": {
+          "transport": "poll",
+          "pollIntervalMs": 5000,
+          "sampledAt": "2026-10-13T15:38:23.180Z",
+          "lastAttemptAt": "2026-10-13T15:38:22.472Z",
+          "status": "ok",
+          "retryAfterMs": 5000,
+          "revision": "0f8ea2e789abe7413a03eabd4d0f45f8274b2668d5ca4beac28e07a95ff963c8"
+        },
+        "source": {
+          "method": "usage.cost",
+          "status": "refreshing",
+          "reportUpdatedAt": "2026-10-13T15:38:23.150Z",
+          "refreshedAt": "2026-10-13T15:35:20.123Z"
+        },
+        "sourceUpdatedAt": "2026-10-13T15:35:20.123Z",
+        "authorityTokens": 171088182,
+        "todayTokens": 89647161,
+        "range": {
+          "start": "2026-09-14",
+          "end": "2026-10-13",
+          "timeZone": "Europe/Zurich"
+        },
+        "models": {
+          "status": "partial",
+          "reason": "retained_instance_usage",
+          "sampledAt": "2026-10-13T15:38:24.056Z",
+          "reportUpdatedAt": "2026-10-13T15:38:23.794Z",
+          "refreshedAt": "2026-10-13T15:38:23.685Z",
+          "cacheStatus": "refreshing",
+          "rows": [
+            {
+              "provider": "openai",
+              "model": "gpt-6-astra",
+              "input": 7391234,
+              "output": 323037,
+              "cacheRead": 65476608,
+              "cacheWrite": 0,
+              "totalTokens": 73190879,
+              "costUsd": 158.43199800000002,
+              "recordedUsageMessages": 758
+            },
+            {
+              "provider": "openai",
+              "model": "gpt-6.1-sol",
+              "input": 3859341,
+              "output": 358246,
+              "cacheRead": 54610816,
+              "cacheWrite": 0,
+              "totalTokens": 58828403,
+              "costUsd": 16.7622236,
+              "recordedUsageMessages": 804
+            },
+            {
+              "provider": "openai",
+              "model": "gpt-6-sol",
+              "input": 1853422,
+              "output": 140961,
+              "cacheRead": 28076032,
+              "cacheWrite": 0,
+              "totalTokens": 30070415,
+              "costUsd": 10.7316604,
+              "recordedUsageMessages": 335
+            },
+            {
+              "provider": "openai",
+              "model": "gpt-5.6-luna",
+              "input": 975473,
+              "output": 60403,
+              "cacheRead": 6391808,
+              "cacheWrite": 0,
+              "totalTokens": 7427684,
+              "costUsd": 1.9770718000000003,
+              "recordedUsageMessages": 265
+            },
+            {
+              "provider": "openai",
+              "model": "gpt-6-luna",
+              "input": 303704,
+              "output": 10427,
+              "cacheRead": 1435136,
+              "cacheWrite": 0,
+              "totalTokens": 1749267,
+              "costUsd": 0.049935259999999995,
+              "recordedUsageMessages": 74
+            },
+            {
+              "provider": "openclaw",
+              "model": "delivery-mirror",
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "costUsd": 0,
+              "recordedUsageMessages": 1
+            }
+          ],
+          "dailyRows": 11,
+          "coverage": {
+            "authorityTokens": 171088182,
+            "attributedTokens": 171266648,
+            "unattributedTokens": null,
+            "reconciliation": "source_ahead",
+            "authorityCostUsd": 187.07464505999997,
+            "attributedCostUsd": 187.95288906000005,
+            "unattributedCostUsd": null,
+            "costReconciliation": "source_ahead"
+          }
+        },
+        "agents": {
+          "status": "partial",
+          "reason": "retained_instance_usage",
+          "sampledAt": "2026-10-13T15:38:24.056Z",
+          "rows": [
+            {
+              "id": "main",
+              "name": "main",
+              "input": 7218299,
+              "output": 316783,
+              "cacheRead": 64036608,
+              "cacheWrite": 0,
+              "totalTokens": 71571690,
+              "costUsd": 154.949948,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-builder",
+              "name": "dev-builder",
+              "input": 3269831,
+              "output": 337165,
+              "cacheRead": 50099072,
+              "cacheWrite": 0,
+              "totalTokens": 53706068,
+              "costUsd": 14.9212192,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-ui",
+              "name": "dev-ui",
+              "input": 1826780,
+              "output": 140877,
+              "cacheRead": 28076032,
+              "cacheWrite": 0,
+              "totalTokens": 30043689,
+              "costUsd": 10.677536400000001,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-review",
+              "name": "dev-review",
+              "input": 172935,
+              "output": 6254,
+              "cacheRead": 1440000,
+              "cacheWrite": 0,
+              "totalTokens": 1619189,
+              "costUsd": 3.48205,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-scout",
+              "name": "dev-scout",
+              "input": 975473,
+              "output": 60403,
+              "cacheRead": 6391808,
+              "cacheWrite": 0,
+              "totalTokens": 7427684,
+              "costUsd": 1.9770718000000003,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-security",
+              "name": "dev-security",
+              "input": 589510,
+              "output": 21081,
+              "cacheRead": 4511744,
+              "cacheWrite": 0,
+              "totalTokens": 5122335,
+              "costUsd": 1.8410044,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-content",
+              "name": "dev-content",
+              "input": 26642,
+              "output": 84,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 26726,
+              "costUsd": 0.054124,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-qa",
+              "name": "dev-qa",
+              "input": 303704,
+              "output": 10427,
+              "cacheRead": 1435136,
+              "cacheWrite": 0,
+              "totalTokens": 1749267,
+              "costUsd": 0.049935259999999995,
+              "recordedUsageMessages": null
+            }
+          ],
+          "coverage": {
+            "authorityTokens": 171088182,
+            "attributedTokens": 171266648,
+            "unattributedTokens": null,
+            "reconciliation": "source_ahead",
+            "authorityCostUsd": 187.07464505999997,
+            "attributedCostUsd": 187.95288906000002,
+            "unattributedCostUsd": null,
+            "costReconciliation": "source_ahead"
+          }
+        },
+        "requests": {
+          "status": "partial",
+          "reason": "retained_instance_usage",
+          "source": "sessions.usage.aggregates",
+          "sampledAt": "2026-10-13T15:38:24.056Z",
+          "reportUpdatedAt": "2026-10-13T15:38:23.794Z",
+          "refreshedAt": "2026-10-13T15:38:23.685Z",
+          "cacheStatus": "refreshing",
+          "metric": "recorded_usage_messages",
+          "count": 2237,
+          "daily": [
+            {
+              "date": "2026-10-12",
+              "count": 856
+            },
+            {
+              "date": "2026-10-13",
+              "count": 1381
+            }
+          ]
+        }
+      },
+      {
+        "observedAt": "2026-10-13T15:38:30.547Z",
+        "http": 200,
+        "latencyMs": 1454,
+        "generatedAt": "2026-10-13T15:38:29.817Z",
+        "live": {
+          "transport": "poll",
+          "pollIntervalMs": 5000,
+          "sampledAt": "2026-10-13T15:38:29.817Z",
+          "lastAttemptAt": "2026-10-13T15:38:29.121Z",
+          "status": "ok",
+          "retryAfterMs": 5000,
+          "revision": "9d5b8e9392f77c348f353c42d0db55710618227ddf04d8f25ea8c0706a1f07a5"
+        },
+        "source": {
+          "method": "usage.cost",
+          "status": "fresh",
+          "reportUpdatedAt": "2026-10-13T15:38:29.793Z",
+          "refreshedAt": "2026-10-13T15:38:24.630Z"
+        },
+        "sourceUpdatedAt": "2026-10-13T15:38:24.630Z",
+        "authorityTokens": 171586119,
+        "todayTokens": 90145098,
+        "range": {
+          "start": "2026-09-14",
+          "end": "2026-10-13",
+          "timeZone": "Europe/Zurich"
+        },
+        "models": {
+          "status": "available",
+          "reason": "retained_instance_usage",
+          "sampledAt": "2026-10-13T15:38:30.531Z",
+          "reportUpdatedAt": "2026-10-13T15:38:30.322Z",
+          "refreshedAt": "2026-10-13T15:38:24.630Z",
+          "cacheStatus": "fresh",
+          "rows": [
+            {
+              "provider": "openai",
+              "model": "gpt-6-astra",
+              "input": 7391234,
+              "output": 323037,
+              "cacheRead": 65476608,
+              "cacheWrite": 0,
+              "totalTokens": 73190879,
+              "costUsd": 158.43199800000002,
+              "recordedUsageMessages": 758
+            },
+            {
+              "provider": "openai",
+              "model": "gpt-6.1-sol",
+              "input": 3908131,
+              "output": 361791,
+              "cacheRead": 54877952,
+              "cacheWrite": 0,
+              "totalTokens": 59147874,
+              "costUsd": 16.9219672,
+              "recordedUsageMessages": 815
+            },
+            {
+              "provider": "openai",
+              "model": "gpt-6-sol",
+              "input": 1853422,
+              "output": 140961,
+              "cacheRead": 28076032,
+              "cacheWrite": 0,
+              "totalTokens": 30070415,
+              "costUsd": 10.7316604,
+              "recordedUsageMessages": 335
+            },
+            {
+              "provider": "openai",
+              "model": "gpt-5.6-luna",
+              "input": 975473,
+              "output": 60403,
+              "cacheRead": 6391808,
+              "cacheWrite": 0,
+              "totalTokens": 7427684,
+              "costUsd": 1.9770718000000003,
+              "recordedUsageMessages": 265
+            },
+            {
+              "provider": "openai",
+              "model": "gpt-6-luna",
+              "input": 303704,
+              "output": 10427,
+              "cacheRead": 1435136,
+              "cacheWrite": 0,
+              "totalTokens": 1749267,
+              "costUsd": 0.049935259999999995,
+              "recordedUsageMessages": 74
+            },
+            {
+              "provider": "openclaw",
+              "model": "delivery-mirror",
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "costUsd": 0,
+              "recordedUsageMessages": 1
+            }
+          ],
+          "dailyRows": 11,
+          "coverage": {
+            "authorityTokens": 171586119,
+            "attributedTokens": 171586119,
+            "unattributedTokens": 0,
+            "reconciliation": "matched",
+            "authorityCostUsd": 188.11263265999995,
+            "attributedCostUsd": 188.11263266000006,
+            "unattributedCostUsd": 0,
+            "costReconciliation": "matched"
+          }
+        },
+        "agents": {
+          "status": "available",
+          "reason": "retained_instance_usage",
+          "sampledAt": "2026-10-13T15:38:30.531Z",
+          "rows": [
+            {
+              "id": "main",
+              "name": "main",
+              "input": 7218299,
+              "output": 316783,
+              "cacheRead": 64036608,
+              "cacheWrite": 0,
+              "totalTokens": 71571690,
+              "costUsd": 154.949948,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-builder",
+              "name": "dev-builder",
+              "input": 3318621,
+              "output": 340710,
+              "cacheRead": 50366208,
+              "cacheWrite": 0,
+              "totalTokens": 54025539,
+              "costUsd": 15.080962799999998,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-ui",
+              "name": "dev-ui",
+              "input": 1826780,
+              "output": 140877,
+              "cacheRead": 28076032,
+              "cacheWrite": 0,
+              "totalTokens": 30043689,
+              "costUsd": 10.677536400000001,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-review",
+              "name": "dev-review",
+              "input": 172935,
+              "output": 6254,
+              "cacheRead": 1440000,
+              "cacheWrite": 0,
+              "totalTokens": 1619189,
+              "costUsd": 3.48205,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-scout",
+              "name": "dev-scout",
+              "input": 975473,
+              "output": 60403,
+              "cacheRead": 6391808,
+              "cacheWrite": 0,
+              "totalTokens": 7427684,
+              "costUsd": 1.9770718000000003,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-security",
+              "name": "dev-security",
+              "input": 589510,
+              "output": 21081,
+              "cacheRead": 4511744,
+              "cacheWrite": 0,
+              "totalTokens": 5122335,
+              "costUsd": 1.8410044,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-content",
+              "name": "dev-content",
+              "input": 26642,
+              "output": 84,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 26726,
+              "costUsd": 0.054124,
+              "recordedUsageMessages": null
+            },
+            {
+              "id": "dev-qa",
+              "name": "dev-qa",
+              "input": 303704,
+              "output": 10427,
+              "cacheRead": 1435136,
+              "cacheWrite": 0,
+              "totalTokens": 1749267,
+              "costUsd": 0.049935259999999995,
+              "recordedUsageMessages": null
+            }
+          ],
+          "coverage": {
+            "authorityTokens": 171586119,
+            "attributedTokens": 171586119,
+            "unattributedTokens": 0,
+            "reconciliation": "matched",
+            "authorityCostUsd": 188.11263265999995,
+            "attributedCostUsd": 188.11263266000003,
+            "unattributedCostUsd": 0,
+            "costReconciliation": "matched"
+          }
+        },
+        "requests": {
+          "status": "available",
+          "reason": "retained_instance_usage",
+          "source": "sessions.usage.aggregates",
+          "sampledAt": "2026-10-13T15:38:30.531Z",
+          "reportUpdatedAt": "2026-10-13T15:38:30.322Z",
+          "refreshedAt": "2026-10-13T15:38:24.630Z",
+          "cacheStatus": "fresh",
+          "metric": "recorded_usage_messages",
+          "count": 2248,
+          "daily": [
+            {
+              "date": "2026-10-12",
+              "count": 856
+            },
+            {
+              "date": "2026-10-13",
+              "count": 1392
+            }
+          ]
+        }
+      }
+    ],
+    "assets": [
+      {
+        "path": "/usage",
+        "status": 200,
+        "latencyMs": 41,
+        "sourceByteMatch": true
+      },
+      {
+        "path": "/usage/models",
+        "status": 200,
+        "latencyMs": 44,
+        "sourceByteMatch": true
+      },
+      {
+        "path": "/usage/agents",
+        "status": 200,
+        "latencyMs": 46,
+        "sourceByteMatch": true
+      },
+      {
+        "path": "/usage/activity",
+        "status": 200,
+        "latencyMs": 38,
+        "sourceByteMatch": true
+      },
+      {
+        "path": "/usage/app.js",
+        "status": 200,
+        "latencyMs": 58,
+        "sourceByteMatch": true
+      },
+      {
+        "path": "/usage/styles.css",
+        "status": 200,
+        "latencyMs": 54,
+        "sourceByteMatch": true
+      },
+      {
+        "path": "/usage/favicon.svg",
+        "status": 200,
+        "latencyMs": 58,
+        "sourceByteMatch": true
+      },
+      {
+        "path": "/usage/graft/graph.json",
+        "status": 200,
+        "latencyMs": 45,
+        "sourceByteMatch": true
+      },
+      {
+        "path": "/usage/graft/viewer/index.html",
+        "status": 200,
+        "latencyMs": 49,
+        "sourceByteMatch": true
+      }
+    ],
+    "denied": [
+      {
+        "path": "/usage/config.json",
+        "status": 404
+      },
+      {
+        "path": "/usage/auth.json",
+        "status": 404
+      },
+      {
+        "path": "/usage/sign-in.txt",
+        "status": 404
+      },
+      {
+        "path": "/usage/src/server.mjs",
+        "status": 404
+      },
+      {
+        "path": "/usage/data/public-metadata.json",
+        "status": 404
+      },
+      {
+        "path": "/usage/graft/.graph/wiring.json",
+        "status": 404
+      },
+      {
+        "path": "/usage/graft/AGENTS.md",
+        "status": 404
+      },
+      {
+        "path": "/usage/graft/viewer/../graph-private.json",
+        "status": 404
+      },
+      {
+        "path": "/usage/api/login",
+        "status": 404
+      },
+      {
+        "path": "/usage/api/logout",
+        "status": 404
+      }
+    ],
+    "actualDetailCounterChange": true,
+    "detailDelta": {
+      "modelTokens": 319471,
+      "agentTokens": 319471,
+      "recordedUsageRecords": 11,
+      "authorityTokens": 497937
+    },
+    "active": {
+      "http": 200,
+      "latencyMs": 569,
+      "observedAt": "2026-10-13T15:38:31.822Z",
+      "status": "ok",
+      "agents": [
+        {
+          "id": "dev-builder",
+          "name": "dev-builder"
+        }
+      ]
+    },
+    "concurrent": [
+      {
+        "endpoint": "usage",
+        "http": 200,
+        "latencyMs": 30,
+        "status": "ok"
+      },
+      {
+        "endpoint": "active",
+        "http": 200,
+        "latencyMs": 86,
+        "status": "ok"
+      },
+      {
+        "endpoint": "usage",
+        "http": 200,
+        "latencyMs": 132,
+        "status": "ok"
+      },
+      {
+        "endpoint": "active",
+        "http": 200,
+        "latencyMs": 87,
+        "status": "ok"
+      },
+      {
+        "endpoint": "usage",
+        "http": 200,
+        "latencyMs": 69,
+        "status": "ok"
+      },
+      {
+        "endpoint": "active",
+        "http": 200,
+        "latencyMs": 85,
+        "status": "ok"
+      }
+    ],
+    "concurrentWallMs": 132,
+    "finishedAt": "2026-10-13T15:38:32.006Z"
+  },
+  "dom": {
+    "observedAt": "2026-10-13T15:40:00.933Z",
+    "source": "anonymous public API + byte-matched served HTML/JS/CSS using existing mock DOM harness",
+    "visualBrowserProof": false,
+    "results": [
+      {
+        "route": "models",
+        "status": "PASS",
+        "modelRows": 6,
+        "authorityTokens": 171586119,
+        "modelStatus": "Model attribution · available · fresh cache · Token totals reconcile. Cost reconciles. Detail sampled 13 Oct 2026, 17:38 Zurich; report updated 13 Oct 2026, 17:38 Zurich; cache refreshed 13 Oct 2026, 17:38 Zurich. Model charts below use attributed records for the selected dates; installation headline totals remain separate."
+      },
+      {
+        "route": "agents",
+        "status": "PASS",
+        "agentRows": 8
+      },
+      {
+        "route": "activity",
+        "status": "PASS",
+        "dailyRows": 2,
+        "recordedUsageRecords": 2248
+      }
+    ]
+  },
+  "assetsSHA256": "b598e40cefd117d0bb90349adb090ab3d174f4de2ebee97461818bcc2bc7ad38  public/index.html\n3cf78d3bd23d9f1395f8e0e625549a4ab1433e0c9ef9dd16483557a68ed2b0c1  public/app.js\nd63dc68f8c8abb7aa651430a8fd294197b8fde2b1d3fd088738a2894ae780ed8  public/styles.css\n59e20f129f70cf63c466955480379ccffe5dbf03014c33cd030a9a93d2f3c291  public/favicon.svg\n595186bf253052e33f125891ecbd6445158484767214f7551ac99fe4bbb99684  graft-integration/graph.json\n69faa2cdb5e66156cdee5626697e752959324d10b7db3e324d92daaf50821a4b  graft-integration/viewer/index.html\n",
+  "limits": [
+    "No rendered browser verification: prior startup failures; no browser retry attempted.",
+    "Sampling measures public accounting change, not provider-completion latency or token streaming.",
+    "Gateway aggregates cache up to 30 seconds; retained rollups may lag and refreshedAt is not an all-agent completeness watermark.",
+    "Recorded usage records are model-attributed contributions, not HTTP requests/tasks/runs; agent daily and named-skill reads unavailable.",
+    "Memory/concurrency checks are bounded observations, not sustained-load proof."
+  ]
+}

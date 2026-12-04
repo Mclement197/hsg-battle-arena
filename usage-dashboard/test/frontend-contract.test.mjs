@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { buildSnapshot, dailyRows, makeRange } from '../src/telemetry.mjs';
 import { installationSnapshot } from '../src/installation-usage.mjs';
+import { installationDetails, unavailableInstallationDetails } from '../src/installation-details.mjs';
 
 const now = new Date('2026-10-12T11:00:00Z');
 const range = makeRange(now, 30);
@@ -26,14 +27,15 @@ function collectorSnapshot() {
 }
 
 // Run the actual frontend against its HTML IDs; boot tests include all listeners and the initial fetch.
-function frontend({ boot = false, status = 200, payload = collectorSnapshot(), path = '/usage', search = '' } = {}) {
+function frontend({ boot = false, status = 200, payload = collectorSnapshot(), path = '/usage', search = '', wait = undefined } = {}) {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map(match => match[1]));
   const requests = [];
   const intervals = [];
   const usageTimers = [];
+  const openingTimers = [];
   let responsePayload = payload;
-  let fetchWait;
+  let fetchWait = wait;
   let responseStatus = status;
   let activePayload = { observedAt: now.toISOString(), status: 'ok', agents: [] };
   let activeStatus = 200;
@@ -44,7 +46,7 @@ function frontend({ boot = false, status = 200, payload = collectorSnapshot(), p
   const location = { pathname: path, search };
   const setLocation = (href) => { const [pathname, query = ''] = href.split('?'); location.pathname = pathname; location.search = query ? '?' + query : ''; };
   class Node {
-    constructor(tag = 'div') { this.tag = tag; this.children = []; this.textContent = ''; this.attributes = {}; this.value = ''; this.hidden = false;
+    constructor(tag = 'div') { this.tag = tag; this.children = []; this.textContent = ''; this.attributes = {}; this.style = {}; this.value = ''; this.hidden = false;
       this.classList = { values: new Set(), toggle: (name, enabled) => { if (enabled) this.classList.values.add(name); else this.classList.values.delete(name); } }; }
     append(...children) { this.children.push(...children); for (const child of children) { if (child && typeof child === 'object') child.parentNode = this; if (child.attributes?.id) nodes.set(child.attributes.id, child); } }
     insertBefore(child, before) { const index = this.children.indexOf(before); if (index < 0) return this.append(child); this.children.splice(index, 0, child); child.parentNode = this; }
@@ -73,15 +75,15 @@ function frontend({ boot = false, status = 200, payload = collectorSnapshot(), p
   assert.ok(boundary > 0, 'frontend test boundary found');
   const exported = '\n  globalThis.contract = { state, validateSnapshot, addTotals, emptyTotals, renderSnapshot, renderFiltered, updateFreshness, renderRoute, navigate, renderSkills, renderHistory, loadUsage, loadActiveAgents };\n';
   let script = source.slice(0, boundary) + exported + (boot
-    ? source.slice(boundary).replace('\n  loadUsage();\n  loadActiveAgents();\n})();', '\n  globalThis.loaded = loadUsage();\n  globalThis.activeLoaded = loadActiveAgents();\n})();')
+    ? source.slice(boundary).replace('\n  loadUsage().then(() => loadActiveAgents());\n})();', '\n  globalThis.loaded = loadUsage();\n  globalThis.activeLoaded = globalThis.loaded.then(() => loadActiveAgents());\n})();')
     : '})();');
   class Clock extends Date { static now() { return now.getTime(); } }
   let graphMounts = 0;
-  const context = { mountGraphMock: (host) => { graphMounts++; host.textContent = 'Mounted graph fixture'; }, document, window: { location, history: { pushState(_state, _title, href) { setLocation(href); }, replaceState(_state, _title, href) { setLocation(href); } }, scrollTo() {}, setTimeout(fn, delay) { if (delay === 5000) { const timer = { fn, delay, active: true }; usageTimers.push(timer); return -usageTimers.length; } return setTimeout(fn, delay); }, clearTimeout(id) { if (id < 0) usageTimers[-id - 1].active = false; else clearTimeout(id); }, setInterval(fn, delay) { intervals.push({ fn, delay }); }, addEventListener(name, fn) { listeners.set('window:' + name, fn); } },
+  const context = { mountGraphMock: (host) => { graphMounts++; host.textContent = 'Mounted graph fixture'; }, document, window: { location, history: { pushState(_state, _title, href) { setLocation(href); }, replaceState(_state, _title, href) { setLocation(href); } }, scrollTo() {}, setTimeout(fn, delay) { if (delay === 5000) { const timer = { fn, delay, active: true }; usageTimers.push(timer); return -usageTimers.length; } if (delay === 3000) { const timer = { fn, delay, active: true }; openingTimers.push(timer); return -1000 - openingTimers.length; } return setTimeout(fn, delay); }, clearTimeout(id) { if (id <= -1001) openingTimers[-id - 1001].active = false; else if (id < 0) usageTimers[-id - 1].active = false; else clearTimeout(id); }, setInterval(fn, delay) { intervals.push({ fn, delay }); }, addEventListener(name, fn) { listeners.set('window:' + name, fn); } },
     Date: Clock, Intl, Map, Set, Math, Number, String, Object, Array, RegExp, Option: class {}, console, AbortController,
     fetch: async (path, options) => { if (path === '/usage/api/active-agents') { activeRequests.push({ path, options }); await activeWait; return { ok: activeStatus === 200, status: activeStatus, json: async () => activePayload }; } requests.push({ path, options }); await fetchWait; return { ok: responseStatus === 200, status: responseStatus, json: async () => responsePayload }; } };
   vm.runInNewContext(script, context, { filename: 'public/app.js' });
-  return { ...context.contract, graphMounts: () => graphMounts, nodes, get: document.getElementById, loaded: context.loaded, activeLoaded: context.activeLoaded, requests, activeRequests, intervals, usageTimers, document, html, location, listeners, setActive(value) { activePayload = value; }, setActiveStatus(value) { activeStatus = value; }, setActiveWait(value) { activeWait = value; }, setPayload(value) { responsePayload = value; }, setFetchWait(value) { fetchWait = value; }, setStatus(value) { responseStatus = value; } };
+  return { ...context.contract, graphMounts: () => graphMounts, nodes, get: document.getElementById, loaded: context.loaded, activeLoaded: context.activeLoaded, requests, activeRequests, intervals, usageTimers, openingTimers, document, html, location, listeners, setActive(value) { activePayload = value; }, setActiveStatus(value) { activeStatus = value; }, setActiveWait(value) { activeWait = value; }, setPayload(value) { responsePayload = value; }, setFetchWait(value) { fetchWait = value; }, setStatus(value) { responseStatus = value; } };
 }
 const cells = (row) => row.children.map((cell) => cell.textContent);
 const descendant = (node, className) => {
@@ -154,6 +156,57 @@ test('zero is visible and stale threshold begins at fifteen minutes', () => {
   assert.match(ui.get('freshness-text').textContent, /may be stale/);
 });
 
+
+test('initial loading remains visible during a delayed fetch and then clears', async () => {
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const ui = frontend({ boot: true, wait });
+  assert.match(ui.html, /id="initial-state"[^>]*aria-busy="true"/);
+  assert.match(ui.html, /class="loading-spinner" aria-hidden="true"/);
+  const css = readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /prefers-reduced-motion: no-preference/);
+  assert.match(css, /\.loading-spinner \{ animation:/);
+  assert.match(css, /\[hidden\] \{ display: none !important/);
+  assert.equal(ui.get('initial-state').hidden, false);
+  assert.equal(ui.get('app-shell').hidden, true);
+  assert.equal(ui.activeRequests.length, 0, 'active request cannot contend before first usage response');
+  ui.openingTimers.at(-1).fn();
+  assert.equal(ui.get('opening-message').textContent, 'Still loading usage data…');
+  release(); await ui.loaded; await ui.activeLoaded;
+  assert.equal(ui.get('initial-state').hidden, true);
+  assert.equal(ui.get('initial-state').getAttribute('aria-busy'), 'false');
+  assert.equal(ui.get('app-shell').hidden, false);
+  assert.equal(ui.get('metric-tokens').textContent, '170');
+  assert.equal(ui.openingTimers.at(-1).active, false);
+  assert.equal(ui.activeRequests.length, 1);
+});
+
+test('delayed initial response and failed retry keep a clear loading or recoverable error state', async () => {
+  const ui = frontend({ boot: true, status: 503 });
+  assert.equal(ui.get('initial-state').hidden, false);
+  assert.equal(ui.get('app-shell').hidden, true);
+  assert.equal(ui.get('initial-state').getAttribute('aria-busy'), 'true');
+  assert.equal(ui.get('opening-message').textContent, 'Loading usage data…');
+  ui.openingTimers.at(-1).fn();
+  assert.match(ui.get('opening-message').textContent, /Still loading/);
+  await ui.loaded;
+  assert.equal(ui.openingTimers.at(-1).active, false);
+  assert.equal(ui.get('initial-state').hidden, true);
+  assert.equal(ui.get('initial-state').getAttribute('aria-busy'), 'false');
+  assert.equal(ui.get('notice').hidden, false);
+  ui.setStatus(200);
+  let release; ui.setFetchWait(new Promise(resolve => { release = resolve; }));
+  ui.get('retry-button').dispatch('click');
+  assert.equal(ui.get('app-shell').hidden, true);
+  assert.equal(ui.get('initial-state').hidden, false);
+  assert.equal(ui.requests.length, 2);
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.get('initial-state').hidden, true);
+  assert.equal(ui.get('notice').hidden, true);
+  assert.equal(ui.get('metric-tokens').textContent, '170');
+  assert.equal(ui.openingTimers.at(-1).active, false);
+});
 
 test('visible dashboard polls and displays newer token snapshots without manual refresh', async () => {
   const ui = frontend({ boot: true }); await ui.loaded;
@@ -545,7 +598,7 @@ test('installation aggregates show tokens without inventing model entries or ses
   assert.equal(ui.get('coverage-summary').textContent, 'Session count unavailable');
   assert.match(ui.get('scope-label').textContent, /Entire OpenClaw installation/);
   assert.equal(cells(ui.get('daily-table-body').children.at(-1)).at(-1), 'Unavailable');
-  assert.match(ui.get('chart-calls').textContent, /unavailable/);
+  assert.match(ui.get('chart-calls').textContent, /messages are shown on Activity/);
   const scoped = collectorSnapshot(); scoped.coverage.sessions = null;
   assert.throws(() => ui.validateSnapshot(scoped), /invalid-snapshot/);
 });
@@ -592,7 +645,7 @@ test('all-conversations mode labels partial retention and withholds activity whi
   assert.match(scoped.get('scope-label').textContent, /Project-only/);
 });
 
-test('installation view is compact and excludes unsupported attribution on every route', async () => {
+test('installation view keeps useful routes and labels unsupported dimensions locally', async () => {
   const totals = { input: 100, output: 25, cacheRead: 40, cacheWrite: 5, totalTokens: 170, totalCost: 0.02, missingCostEntries: 0 };
   const data = installationSnapshot({ daily: [{ date: range.end, ...totals }], totals, updatedAt: now.getTime(), cacheStatus: { status: 'fresh' } }, range, now);
   for (const path of ['/usage', '/usage/models', '/usage/agents', '/usage/skills', '/usage/activity']) {
@@ -601,15 +654,19 @@ test('installation view is compact and excludes unsupported attribution on every
     assert.equal(ui.get('metric-tokens').textContent, '170');
     assert.equal(ui.get('metric-cost').textContent, '$0.02');
     assert.equal(ui.get('model-control').hidden, true);
-    assert.equal(ui.get('global-filters').hidden, !['/usage', '/usage/models'].includes(path));
-    assert.match(ui.html, /Installation totals only.*aggregate-note|aggregate-note.*Installation totals only/s);
+    assert.equal(ui.get('global-filters').hidden, !['/usage', '/usage/models', '/usage/skills'].includes(path));
+    assert.match(ui.html, /Installation totals update after completed responses/);
+    assert.equal(ui.get('installation-agents').hidden, false);
+    assert.match(allText(ui.get('installation-skills')), /no supported instrumentation/);
+    assert.match(allText(ui.get('installation-activity')), /Not HTTP requests/);
     assert.equal(ui.get('coverage-source').textContent, 'Not supplied by source');
   }
   const css = readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
-  for (const selector of ['.usage-charts', '.models-panel', '#agents-page > :not(.aggregate-note)',
-    '#skills-page > :not(.aggregate-note)', '#activity-page > :not(.aggregate-note)', '#metric-skills-link']) {
-    assert.ok(css.includes(selector), selector + ' hidden in aggregate mode');
+  for (const selector of ['.usage-charts', '#agents-page > :not(#installation-agents)',
+    '#skills-page > :not(#installation-skills)', '#activity-page > :not(#installation-activity)', '#metric-skills-link']) {
+    assert.ok(css.includes(selector), selector + ' scoped to installation mode');
   }
+  assert.doesNotMatch(css, /installation-mode \.models-panel\s*[,{]/);
   const scoped = frontend({ boot: true, payload: richSnapshot() }); await scoped.loaded;
   assert.equal(scoped.document.body.classList.values.has('installation-mode'), false);
   assert.equal(scoped.get('global-filters').hidden, false);
@@ -635,6 +692,201 @@ test('unchanged snapshots avoid repaint, preserve search and show source versus 
   ui.setStatus(503); await ui.loadUsage();
   assert.equal(list.children[0], originalList);
   assert.match(ui.get('freshness-text').textContent, /refresh failed/);
+});
+
+function installationFixture({ attributed = 170, authority = 170, status = 'fresh' } = {}) {
+  const make = n => ({ input: n, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: n,
+    totalCost: n / 1000, missingCostEntries: 0 });
+  const snapshot = installationSnapshot({ daily: [{ date: range.end, ...make(authority) }], totals: make(authority),
+    updatedAt: now.getTime(), cacheStatus: { status: 'fresh', refreshedAt: now.getTime() } }, range, now);
+  snapshot.installationDetails = installationDetails({ startDate: range.start, endDate: range.end,
+    updatedAt: now.getTime(), cacheStatus: { status, refreshedAt: now.getTime(), cachedFiles: 1 },
+    aggregates: { byModel: [{ provider: 'openai', model: 'gpt-6.1-sol', totals: make(attributed), count: 5 }],
+      modelDaily: [{ date: range.end, provider: 'openai', model: 'gpt-6.1-sol', tokens: attributed,
+        cost: attributed / 1000, count: 5 }], byAgent: [{ agentId: 'dev-ui', totals: make(attributed) }] } }, snapshot, now);
+  return snapshot;
+}
+
+test('installation routes render supported model, agent and message evidence without inventing skill or run counts', async () => {
+  const data = installationFixture();
+  const ui = frontend({ boot: true, payload: data }); await ui.loaded;
+  assert.equal(ui.get('metric-tokens').textContent, '170');
+  assert.equal(ui.get('metric-calls').textContent, '5');
+  assert.equal(ui.get('metric-model').textContent, 'openai/gpt-6.1-sol');
+  assert.equal(ui.get('model-control').hidden, false);
+  assert.match(ui.get('coverage-explanation').textContent, /may include user or tool records and omit contributions with unknown model identity/);
+  assert.equal(ui.get('model-message-heading').textContent, 'Usage records');
+  assert.equal(ui.get('model-table-body').children.length, 1);
+  assert.match(allText(ui.get('model-chart')), /170 attributed tokens/);
+  navigateMock(ui, '/usage/models?model=openai%2Fgpt-6.1-sol&filter=openai%2Fgpt-6.1-sol&period=1');
+  assert.equal(ui.get('model-detail').hidden, false);
+  assert.match(allText(ui.get('model-detail')), /Snapshot-range attributed tokens.*170/);
+  assert.equal(ui.get('metric-tokens').textContent, '170');
+  navigateMock(ui, '/usage/agents?agent=dev-ui');
+  assert.match(allText(ui.get('installation-agents')), /dev-ui.*170 attributed tokens/);
+  assert.match(allText(ui.get('installation-agents')), /daily agent data is not supplied/);
+  navigateMock(ui, '/usage/activity?period=1');
+  assert.match(allText(ui.get('installation-activity')), /Selected dates.*5.*Full snapshot range.*5/);
+  navigateMock(ui, '/usage/skills?skill=unavailable');
+  assert.match(allText(ui.get('installation-skills')), /no supported instrumentation/);
+});
+
+test('installation agent bars use exact full-range rows, sort, links, zero and independent active status', async () => {
+  const data = installationFixture();
+  data.installationDetails.agents.rows = [
+    { id: 'zero', name: 'Zero', totalTokens: 0, costUsd: 0 },
+    { id: 'low', name: 'Low', totalTokens: 7, costUsd: null },
+    { id: 'dev-ui', name: 'UI Engineer', totalTokens: 170, costUsd: 0.17 }
+  ];
+  const ui = frontend({ boot: true, path: '/usage/agents', search: '?period=1', payload: data });
+  await ui.loaded; await ui.activeLoaded;
+  const panel = ui.get('installation-agents');
+  const chart = descendant(panel, 'agent-token-chart');
+  assert.match(allText(panel), /full snapshot range/);
+  assert.match(allText(panel), new RegExp(range.start + ' to ' + range.end));
+  assert.match(allText(panel), /daily agent data is not supplied/);
+  assert.deepEqual(chart.children.map(row => row.href), [
+    '/usage/agents?agent=dev-ui&period=1', '/usage/agents?agent=low&period=1', '/usage/agents?agent=zero&period=1'
+  ]);
+  assert.match(allText(chart.children[0]), /UI Engineer.*170 attributed tokens.*\$0\.17 reported cost/);
+  assert.match(allText(chart.children[1]), /Low.*7 attributed tokens.*Cost unavailable/);
+  assert.match(allText(chart.children[2]), /Zero.*0 attributed tokens.*\$0\.00 reported cost/);
+  assert.equal(descendant(chart.children[0], 'agent-token-fill').style.width, '100%');
+  assert.equal(descendant(chart.children[2], 'agent-token-fill').style.width, '0%');
+  await ui.activeLoaded;
+  assert.equal(ui.get('active-agents-status').textContent, 'Idle · no agents running');
+  navigateMock(ui, chart.children[0].href);
+  assert.equal(descendant(ui.get('installation-agents'), 'agent-token-chart').children.length, 1);
+  assert.equal(ui.get('global-filters').hidden, true);
+});
+
+test('installation agent bar receipts do not repaint; changing agent values does', async () => {
+  const data = installationFixture();
+  const ui = frontend({ boot: true, path: '/usage/agents', payload: data }); await ui.loaded;
+  const first = descendant(ui.get('installation-agents'), 'agent-token-chart');
+  const receipt = structuredClone(data);
+  receipt.installationDetails.agents.sampledAt = new Date(now.getTime() + 1000).toISOString();
+  ui.setPayload(receipt); await ui.loadUsage({ quiet: true });
+  assert.equal(descendant(ui.get('installation-agents'), 'agent-token-chart'), first);
+  const changed = structuredClone(receipt);
+  changed.installationDetails.agents.rows[0].totalTokens = 15;
+  ui.setPayload(changed); await ui.loadUsage({ quiet: true });
+  assert.notEqual(descendant(ui.get('installation-agents'), 'agent-token-chart'), first);
+  assert.match(allText(ui.get('installation-agents')), /15 attributed tokens/);
+  const unavailable = structuredClone(changed);
+  unavailable.installationDetails = unavailableInstallationDetails();
+  ui.setPayload(unavailable); await ui.loadUsage({ quiet: true });
+  assert.equal(descendant(ui.get('installation-agents'), 'agent-token-chart'), null);
+  assert.match(allText(ui.get('installation-agents')), /Agent attribution unavailable/);
+  assert.match(allText(ui.get('installation-skills')), /no supported instrumentation/);
+});
+
+function observedInstallationSkills() {
+  const data = installationFixture();
+  data.installationDetails.skills = { status: 'partial', reason: 'prospective_best_effort',
+    source: 'after_tool_call.skill_instruction_reads', metric: 'successful_instruction_reads', sampledAt: now.toISOString(),
+    rows: [{ name: 'research', count: 8, lastUsedAt: now.toISOString() },
+      { name: 'ponytail', count: 2, lastUsedAt: '2026-10-10T10:00:00.000Z' }],
+    daily: [{ name: 'research', date: '2026-10-10', count: 5 },
+      { name: 'research', date: range.end, count: 3 }, { name: 'ponytail', date: '2026-10-10', count: 2 }],
+    coverage: { observationStartedAt: '2026-10-10T08:00:00.000Z', lastHeartbeatAt: now.toISOString(),
+      lowerBound: true, historyComplete: false, freshness: 'fresh', gaps: ['best_effort_hooks', 'no_historical_backfill'] } };
+  return data;
+}
+
+test('installation skill chart uses named daily counts once, date filters and observation coverage', async () => {
+  const data = observedInstallationSkills();
+  const ui = frontend({ boot: true, path: '/usage/skills', search: '?period=1', payload: data }); await ui.loaded;
+  assert.equal(ui.get('global-filters').hidden, false);
+  assert.equal(ui.get('model-control').hidden, true);
+  const panel = ui.get('installation-skills');
+  assert.match(allText(panel), /Successful named skill instruction reads only, not completed workflows/);
+  assert.match(allText(panel), /observation since.*10 Oct.*no historical backfill/);
+  assert.match(allText(panel), /Selected dates: 2026-10-12 to 2026-10-12/);
+  assert.match(allText(panel), /Observer health fresh.*idle.*Last heartbeat/);
+  assert.match(allText(panel), /research.*3 reads/);
+  assert.doesNotMatch(allText(panel), /ponytail/);
+  const chart = panel.children.find((node) => node.className?.includes('installation-skill-chart'));
+  assert.equal(chart.children.length, 1);
+  assert.equal(chart.children[0].children[0].children[1].textContent, '3 reads');
+  ui.location.search = '?period=30'; ui.renderRoute(false);
+  const all = ui.get('installation-skills');
+  const table = all.children.find((node) => node.tag === 'details').children[1].children[0];
+  assert.deepEqual(table.children[2].children.map(cells), [
+    ['research', '8', '12 Oct 2026, 13:00 Zurich'],
+    ['ponytail', '2', '10 Oct 2026, 12:00 Zurich']
+  ]);
+  assert.match(allText(all), /8 reads.*2 reads/);
+  await ui.activeLoaded;
+  assert.equal(ui.get('active-agents-status').textContent, 'Idle · no agents running');
+});
+
+test('installation skill receipts update health without repaint; events repaint; stale and read errors retain counts', async () => {
+  const data = observedInstallationSkills();
+  const ui = frontend({ boot: true, path: '/usage/skills', payload: data }); await ui.loaded;
+  const original = ui.get('installation-skills').children.find((node) => node.className?.includes('installation-skill-chart'));
+  const receipt = structuredClone(data);
+  receipt.installationDetails.skills.sampledAt = new Date(now.getTime() + 1000).toISOString();
+  receipt.installationDetails.skills.coverage.lastHeartbeatAt = receipt.installationDetails.skills.sampledAt;
+  receipt.installationDetails.skills.coverage.freshness = 'stale';
+  receipt.installationDetails.skills.reason = 'observer_stale';
+  ui.setPayload(receipt); await ui.loadUsage({ quiet: true });
+  assert.equal(ui.get('installation-skills').children.find((node) => node.className?.includes('installation-skill-chart')), original);
+  assert.match(allText(ui.get('installation-skills')), /Observer health stale.*8 reads/);
+  const failure = structuredClone(receipt); failure.installationDetails.skills.reason = 'observer_read_failed';
+  ui.setPayload(failure); await ui.loadUsage({ quiet: true });
+  assert.match(allText(ui.get('installation-skills')), /Observer read failed.*8 reads/);
+  const event = structuredClone(failure);
+  event.installationDetails.skills.rows[0].count = 9;
+  event.installationDetails.skills.daily[1].count = 4;
+  ui.setPayload(event); await ui.loadUsage({ quiet: true });
+  assert.notEqual(ui.get('installation-skills').children.find((node) => node.className?.includes('installation-skill-chart')), original);
+  assert.match(allText(ui.get('installation-skills')), /9 reads/);
+});
+
+test('healthy empty skill observation differs from unavailable and invalid partial evidence', async () => {
+  const data = observedInstallationSkills(); data.installationDetails.skills.rows = []; data.installationDetails.skills.daily = [];
+  const ui = frontend({ boot: true, path: '/usage/skills', payload: data }); await ui.loaded;
+  assert.match(allText(ui.get('installation-skills')), /Observer health fresh.*No observed reads in selected dates/);
+  assert.match(allText(ui.get('installation-skills')), /not a zero-use or completed-workflow claim/);
+  const missing = structuredClone(data); missing.installationDetails.skills = { status: 'unavailable', reason: 'observer_unavailable', rows: [], daily: null };
+  ui.setPayload(missing); await ui.loadUsage({ quiet: true });
+  assert.match(allText(ui.get('installation-skills')), /No usable named skill instruction-read observation/);
+  const invalid = observedInstallationSkills(); invalid.installationDetails.skills.rows[0].count = '8';
+  assert.throws(() => ui.validateSnapshot(invalid), /invalid-snapshot/);
+});
+
+test('installation authority stays separate from partial and source-ahead attributed records', async () => {
+  for (const [attributed, expected] of [[100, /70 tokens not attributed/], [200, /Detail source exceeds/]]) {
+    const ui = frontend({ boot: true, payload: installationFixture({ attributed, status: 'stale' }) }); await ui.loaded;
+    assert.match(ui.get('installation-model-status').textContent, /partial.*stale cache/);
+    assert.equal(ui.get('metric-tokens').textContent, '170');
+    assert.equal(ui.get('metric-cost').textContent, '$0.17');
+    assert.match(ui.get('installation-model-status').textContent, expected);
+    assert.match(allText(ui.get('installation-agents')), expected);
+    assert.equal(cells(ui.get('model-table-body').children[0])[2], String(attributed));
+  }
+});
+
+test('detail changes repaint with unchanged authority revision, while receipt-only timestamps do not', async () => {
+  const data = installationFixture();
+  const ui = frontend({ boot: true, payload: data }); await ui.loaded;
+  const row = ui.get('model-chart').children[0];
+  const receipt = structuredClone(data);
+  receipt.installationDetails.models.sampledAt = new Date(now.getTime() + 1000).toISOString();
+  receipt.installationDetails.agents.sampledAt = receipt.installationDetails.models.sampledAt;
+  receipt.installationDetails.requests.sampledAt = receipt.installationDetails.models.sampledAt;
+  ui.setPayload(receipt); await ui.loadUsage({ quiet: true });
+  assert.equal(ui.get('model-chart').children[0], row);
+  const changed = installationFixture({ attributed: 100 });
+  changed.generatedAt = data.generatedAt; changed.live = data.live;
+  ui.setPayload(changed); await ui.loadUsage({ quiet: true });
+  assert.notEqual(ui.get('model-chart').children[0], row);
+  assert.match(ui.get('installation-model-status').textContent, /70 tokens not attributed/);
+  const missing = structuredClone(changed); missing.installationDetails = unavailableInstallationDetails();
+  ui.setPayload(missing); await ui.loadUsage({ quiet: true });
+  assert.match(allText(ui.get('model-chart')), /Model attribution unavailable/);
+  assert.equal(ui.get('metric-tokens').textContent, '170');
 });
 
 test('installation missing reported cost is unavailable rather than free', async () => {
@@ -704,4 +956,88 @@ test('usage timer schedules five seconds after completion, pauses hidden and nev
   ui.document.hidden = false; await ui.listeners.get('document:visibilitychange')();
   assert.equal(ui.requests.length, 3);
   assert.equal(ui.usageTimers.filter(timer => timer.active).length, 1);
+});
+test('EGM explanation separates pending setup from proven workflow use', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const panel = html.match(/<section id="egm-method"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(panel);
+  assert.match(panel, /aria-labelledby="egm-heading"/);
+  assert.match(panel, /Setup pending activation — not enabled/);
+  assert.match(panel, /nine configured agents/);
+  assert.match(panel, /Main coordinates independent reviews/);
+  assert.match(panel, /no-delegation restrictions/);
+  assert.match(panel, /without the earlier conversation/);
+  assert.match(panel, /not an enforced tool sandbox/);
+  assert.match(panel, /datetime="2026-10-27"/);
+  assert.match(panel, /b3a35956759b/);
+  assert.match(panel, /https:\/\/github.com\/google\/elephant-goldfish-model/);
+  assert.doesNotMatch(panel, /\/home\/|agent:main:|Bearer |api[_-]?key|<script|<iframe/i);
+});
+
+test('Skills tab click, direct route and history expose unavailable evidence without losing the page', async () => {
+  for (const path of ['/usage', '/usage/skills', '/usage/skills/']) {
+    const ui=frontend({boot:true,path,payload:installationFixture()}); await ui.loaded;
+    if (path !== '/usage') { assert.equal(ui.state.page,'skills'); assert.equal(ui.get('skills-page').hidden,false); }
+    let homePrevented=false;
+    const home={getAttribute:()=> 'https://afp.mclement.ch/',hasAttribute:()=>false};
+    ui.listeners.get('document:click')({target:{closest:()=>home},button:0,preventDefault(){homePrevented=true;}});
+    assert.equal(homePrevented,false,'Home uses native document navigation, not the usage router');
+    let prevented=false;
+    const link={getAttribute:()=>'/usage/skills',hasAttribute:()=>false};
+    ui.listeners.get('document:click')({target:{closest:()=>link},button:0,preventDefault(){prevented=true;}});
+    assert.equal(prevented,true); assert.equal(ui.location.pathname,'/usage/skills');
+    assert.equal(ui.get('skills-page').hidden,false); assert.equal(ui.get('page-title').textContent,'Skills');
+    assert.match(allText(ui.get('installation-skills')), /not enabled/);
+    assert.equal(ui.get('notice').hidden,true);
+    ui.setStatus(503); await ui.loadUsage();
+    assert.equal(ui.get('skills-page').hidden,false); assert.match(allText(ui.get('installation-skills')), /not enabled/);
+    ui.location.pathname='/usage/models'; ui.listeners.get('window:popstate')();
+    assert.equal(ui.get('skills-page').hidden,true);
+    ui.location.pathname='/usage/skills'; ui.listeners.get('window:popstate')();
+    assert.equal(ui.get('skills-page').hidden,false);
+  }
+});
+
+test('Skills direct route keeps its shell and Home exit when the initial API fails', async () => {
+  const ui=frontend({boot:true,path:'/usage/skills',status:503}); await ui.loaded;
+  assert.equal(ui.get('app-shell').hidden,false); assert.equal(ui.get('skills-page').hidden,false);
+  assert.equal(ui.get('notice').hidden,false); assert.equal(ui.state.data,null);
+  assert.match(ui.html, /aria-label="Home — AFP project hub"/);
+});
+
+test('installation inventory remains visible without observation and shows dated agents separately from availability', async()=>{
+  const data=observedInstallationSkills();
+  const catalog=richSnapshot().skillCatalog[0];
+  data.skillCatalog=[{...catalog,id:'research-main',agentId:'main',name:'research',observedReads:null,lastObservedAt:null},
+    {...catalog,id:'research-builder',agentId:'dev-builder',name:'research',eligible:false,observedReads:null,lastObservedAt:null},
+    {...catalog,id:'ponytail-main',agentId:'main',name:'ponytail',observedReads:null,lastObservedAt:null}];
+  data.catalogCoverage={status:'available',source:'skills.status',sampledAt:now.toISOString(),agents:[{agentId:'main',status:'available',sampledAt:now.toISOString()},{agentId:'dev-builder',status:'available',sampledAt:now.toISOString()}],excludedAgentCount:0,unreviewedSkillCount:0};
+  data.installationDetails.skills.agentDaily=[{name:'research',date:range.end,agentId:'dev-builder',count:2},{name:'research',date:'2026-10-10',agentId:'main',count:5}];
+  data.installationDetails.skills.coverage.activationStartedAt='2026-10-10T08:00:00.000Z';data.installationDetails.skills.coverage.attributionStartedAt='2026-10-10T08:00:00.000Z';
+  const ui=frontend({boot:true,path:'/usage/skills',search:'?period=1',payload:data});await ui.loaded;
+  let text=allText(ui.get('installation-skills'));
+  assert.match(text,/Installed skill inventory/);assert.match(text,/dev-builder: 2 reads/);assert.match(text,/1 reads without agent attribution/);
+  assert.match(text,/dev-builder: not eligible/);assert.doesNotMatch(text,/main: 5 reads/);
+  ui.location.search='?period=30';ui.renderRoute(false);assert.match(allText(ui.get('installation-skills')),/main: 5 reads/);
+  const search=ui.get('installation-skill-search');search.value='ponytail';search.dispatch('input');
+  assert.doesNotMatch(allText(ui.get('installation-skill-inventory-rows')),/research/);
+  const unavailable=structuredClone(data);unavailable.installationDetails.skills={status:'unavailable',reason:'no_installation_skill_instrumentation',rows:[],daily:null};
+  ui.setPayload(unavailable);await ui.loadUsage({quiet:true});text=allText(ui.get('installation-skills'));
+  assert.match(text,/Installed skill inventory/);assert.match(text,/Reads unavailable/);assert.doesNotMatch(text,/dev-builder: 2 reads/);
+});
+
+test('catalog receipt updates preserve installed inventory rows and the search query',async()=>{
+  const data=observedInstallationSkills(),row=richSnapshot().skillCatalog[0];data.skillCatalog=[{...row,name:'research',observedReads:null,lastObservedAt:null}];
+  data.catalogCoverage={status:'available',source:'skills.status',sampledAt:now.toISOString(),agents:[{agentId:'main',status:'available',sampledAt:now.toISOString()}],excludedAgentCount:0,unreviewedSkillCount:0};
+  const ui=frontend({boot:true,path:'/usage/skills',payload:data});await ui.loaded;const original=ui.get('installation-skill-inventory-rows');
+  const search=ui.get('installation-skill-search');search.value='research';search.dispatch('input');
+  const receipt=structuredClone(data);receipt.generatedAt=new Date(now.getTime()+61000).toISOString();receipt.catalogCoverage.sampledAt=receipt.generatedAt;receipt.catalogCoverage.agents[0].sampledAt=receipt.generatedAt;
+  ui.setPayload(receipt);await ui.loadUsage({quiet:true});assert.equal(ui.get('installation-skill-inventory-rows'),original);assert.equal(ui.get('installation-skill-search').value,'research');
+});
+
+test('installation overview skill link is truthful for healthy, empty and unavailable observations',async()=>{
+  const zero=observedInstallationSkills();zero.installationDetails.skills.rows=[];zero.installationDetails.skills.daily=[];
+  for(const [data,expected] of [[observedInstallationSkills(),/skill inventory and reads/i],[zero,/skill inventory and reads/i],[installationFixture(),/skill inventory/i]]){
+    const ui=frontend({boot:true,payload:data});await ui.loaded;assert.match(ui.get('overview-skills-link').textContent,expected);assert.doesNotMatch(ui.get('overview-skills-link').textContent,/reads are unavailable/i);
+  }
 });
