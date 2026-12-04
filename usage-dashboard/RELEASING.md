@@ -29,7 +29,7 @@ Once source, tests and any resource merge are reviewed, reload systemd only if u
 ## Verify what anonymous visitors receive
 
 ```sh
-node scripts/smoke.mjs http://127.0.0.1:18891 --skills-release
+NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost node scripts/smoke.mjs http://127.0.0.1:18891 --skills-release
 node scripts/smoke.mjs https://afp.mclement.ch --skills-release
 systemctl --user show afp-usage.service -p ActiveState -p NRestarts -p MemoryCurrent -p MemoryPeak
 ```
