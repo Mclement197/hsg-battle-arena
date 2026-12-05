@@ -9,7 +9,7 @@ const security = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Frame-Options': 'DENY'
 };
-export async function createDashboard({ root = repoRoot, pollMs = 1000, basePath = '', publicOrigin = null, cooldownMs = 10000, scanSource = scan, renderModel = render } = {}) {
+export async function createDashboard({ root = repoRoot, pollMs = 1000, basePath = '', publicOrigin = null, cooldownMs = 10000, scanSource = scan, renderModel = render, now = Date.now } = {}) {
   if (!/^([/][a-zA-Z0-9_-]+)*$/.test(basePath)) throw new Error('Invalid base path');
   if (publicOrigin && new URL(publicOrigin).origin !== publicOrigin) throw new Error('Invalid public origin');
   const assets = {};
@@ -61,7 +61,7 @@ export async function createDashboard({ root = repoRoot, pollMs = 1000, basePath
     if (basePath && requested !== basePath && !requested.startsWith(basePath + '/')) return send(404, '{"error":"Not found"}');
     const pathname = requested.slice(basePath.length) || '/';
     // Cross-site navigation to public diagrams/static entry is safe; metadata APIs stay same-origin.
-    const publicResource = pathname === '/' || pathname === '/infrastructure' || Boolean(assets[pathname]) || /^\/diagrams\/(overview|game|usage|all)\.(svg|drawio)$/.test(pathname);
+    const publicResource = pathname === '/' || pathname === '/infrastructure' || Boolean(assets[pathname]) || /^\/diagrams\/(overview|game|usage|component|sequence|class|all)\.(svg|drawio)$/.test(pathname);
     const crossOrigin = (req.headers.origin && req.headers.origin !== expectedOrigin) ||
       (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site']));
     if (crossOrigin && (!publicOrigin || !publicResource)) return send(403, '{"error":"Cross-origin access denied"}');
@@ -76,9 +76,9 @@ export async function createDashboard({ root = repoRoot, pollMs = 1000, basePath
       catch { return send(400, JSON.stringify({error:'Invalid body'})); }
       if (body !== '{}') return send(400, JSON.stringify({error:'Expected empty JSON object'}));
       if (running && job.manual) return send(202, JSON.stringify({ job, generation, coalesced: true }));
-      const remaining = cooldownMs - (Date.now() - lastManualAt);
+      const remaining = cooldownMs - (now() - lastManualAt);
       if (remaining > 0) return send(429, JSON.stringify({error:'Regeneration cooling down'}), undefined, { 'Retry-After': String(Math.ceil(remaining / 1000)) });
-      lastManualAt = Date.now(); void refresh(true); job.manual = true;
+      lastManualAt = now(); void refresh(true); job.manual = true;
       return send(202, JSON.stringify({ job, generation }));
     }
     if (!['GET','HEAD'].includes(req.method)) return send(405, JSON.stringify({error:'Method not allowed'}), undefined, { Allow: 'GET, HEAD' });
@@ -87,8 +87,8 @@ export async function createDashboard({ root = repoRoot, pollMs = 1000, basePath
     // Same-origin fonts belong only to the two redesigned HTML shells, never the APIs or other assets.
     if (asset) return send(200, asset.body, asset.type, ['/', '/index.html', '/infrastructure', '/infrastructure.html'].includes(pathname)
       ? { 'Content-Security-Policy': security['Content-Security-Policy'] + "; font-src 'self'" } : {});
-    if (pathname === '/api/model') return send(200, JSON.stringify({ ...current.model, status, checkedAt, generatedAt, pollMs, generation, generationId: instance + '-' + generation, job, retryAfterMs: Math.max(0, cooldownMs - (Date.now() - lastManualAt)) }));
-    const artifact = /^\/diagrams\/(overview|game|usage|all)\.(svg|drawio)$/.exec(pathname);
+    if (pathname === '/api/model') return send(200, JSON.stringify({ ...current.model, status, checkedAt, generatedAt, pollMs, generation, generationId: instance + '-' + generation, job, retryAfterMs: Math.max(0, cooldownMs - (now() - lastManualAt)) }));
+    const artifact = /^\/diagrams\/(overview|game|usage|component|sequence|class|all)\.(svg|drawio)$/.exec(pathname);
     if (artifact) {
       const [, id, type] = artifact;
       const body = current.diagrams[type === 'svg' ? 'svg' : 'drawio'][id];

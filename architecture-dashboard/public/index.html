@@ -21,6 +21,9 @@
       <nav aria-label="Architecture views">
         <a href="#overview" data-view="overview" aria-current="page">Repository overview</a>
         <a href="#game" data-view="game">Battle game</a>
+        <a href="#component" data-view="component">Component UML</a>
+        <a href="#sequence" data-view="sequence">Sequence UML</a>
+        <a href="#class" data-view="class">Class UML</a>
         <a href="#usage" data-view="usage">Usage dashboard</a>
       </nav>
       <a class="infrastructure-link" href="{{BASE_PATH}}/infrastructure">How it runs ↗</a>
@@ -37,7 +40,7 @@
             <h2 id="diagram-heading">Architecture map</h2>
             <div class="actions">
               <button id="regenerate" type="button">Regenerate</button>
-              <div class="scale-control"><label for="zoom">Scale</label><select id="zoom"><option value="fit">Fit width</option><option value="100">100%</option><option value="125">125%</option></select></div>
+              <div class="scale-control"><label for="zoom">Scale</label><select id="zoom"><option value="fit">Fit width</option><option value="100">100%</option><option value="125">125%</option><option value="200">200%</option></select></div>
               <a class="export-link" id="download" href="{{BASE_PATH}}/diagrams/overview.drawio" download>Editable .drawio</a>
               <a class="export-link" id="svg-download" href="{{BASE_PATH}}/diagrams/overview.svg" download>SVG</a>
             </div>
@@ -47,11 +50,13 @@
         </section>
         <section class="explanation" aria-labelledby="evidence-heading">
           <h2 id="evidence-heading">How this works</h2>
-          <p>Each component is linked to local extracted metadata. These links never expose raw source.</p>
+          <p id="evidence-intro">Each component is linked to local extracted metadata. These links never expose raw source.</p>
+          <section id="modes-section" class="presentation-points" aria-labelledby="modes-heading" hidden><h3 id="modes-heading">Three game modes</h3><ul id="modes-list"></ul></section>
+          <section id="presentation-section" class="presentation-points" aria-labelledby="presentation-heading" hidden><h3 id="presentation-heading">Five presentation points</h3><ol id="presentation-points"></ol></section>
           <ol id="steps"></ol>
         </section>
       </div>
-      <section class="facts" id="rules-section" hidden><h2>Extracted battle rules</h2><dl id="rules"></dl></section>
+      <section class="facts" id="rules-section" hidden><h2>Extracted battle rules</h2><p id="rules-note"></p><dl id="rules"></dl></section>
       <section class="inventory" aria-labelledby="inventory-heading">
         <details class="inventory-disclosure">
           <summary><span class="inventory-heading" id="inventory-heading">Search source inventory &amp; imports</span><span id="coverage">Allowlisted local files only.</span></summary>

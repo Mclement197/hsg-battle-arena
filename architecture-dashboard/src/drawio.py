@@ -12,31 +12,89 @@ payload = json.load(sys.stdin)
 model = payload['model']
 result = {}
 combined = ET.Element('mxfile', {'host': 'local-architecture', 'agent': 'drawio-skill-3.4.3'})
+def scene_page(view, scene):
+    page = ET.Element('diagram', {'id': view['id'], 'name': view['name']})
+    mx = ET.SubElement(page, 'mxGraphModel', {'pageWidth': str(scene['width']), 'pageHeight': str(scene['height']), 'grid': '0'})
+    root = ET.SubElement(mx, 'root')
+    ET.SubElement(root, 'mxCell', {'id': '0'})
+    ET.SubElement(root, 'mxCell', {'id': '1', 'parent': '0'})
+    shapes = scene['shapes']
+    primary = {s['id']: s for s in shapes if s['type'] == 'rect' and s.get('modelId') == s['id']}
+    anchors = {s['id']: s for s in shapes if s['type'] in ('rect', 'ellipse')}
+    relations = {e['id']: e for e in model['edges']}
+    for shape in shapes:
+        kind = shape['type']
+        attrs = {'id': shape['id'], 'parent': '1', 'data-uml-primitive': kind}
+        mid = shape.get('modelId')
+        if mid:
+            attrs['data-model-id'] = mid
+            attrs['data-provenance'] = json.dumps(shape['provenance'])
+            attrs['link'] = '../../' + shape['provenance']['path']
+        parent = anchors.get(shape.get('parentId')) or (primary.get(mid) if mid != shape['id'] else None)
+        if parent:
+            attrs['parent'] = parent['id']
+        dx, dy = (parent['x'], parent['y']) if parent else (0, 0)
+        common = 'html=0;rounded=0;fontFamily=Arial;strokeColor=#29786c;fontColor=#17312d;'
+        if kind == 'line':
+            attrs['edge'] = '1'
+            attrs['value'] = ''
+            attrs['style'] = common + 'endArrow=' + shape.get('arrow', 'none') + ';startArrow=' + shape.get('startArrow', 'none') + ';startFill=1;endFill=1;' + ('dashed=1;' if shape.get('dashed') else '')
+            points = [(x-dx, y-dy) for x,y in shape['points']]
+            relation = relations.get(shape['id'])
+            if shape.get('sourceId') and shape.get('targetId'):
+                relation = {'source': shape['sourceId'], 'target': shape['targetId']}
+            if relation and relation['source'] in anchors and relation['target'] in anchors:
+                for end, point in [('source', shape['points'][0]), ('target', shape['points'][-1])]:
+                    target = anchors[relation[end]]
+                    attrs[end] = target['id']
+                    prefix = 'exit' if end == 'source' else 'entry'
+                    attrs['style'] += prefix + 'X=' + str((point[0]-target['x'])/target['width']) + ';' + prefix + 'Y=' + str((point[1]-target['y'])/target['height']) + ';' + prefix + 'Perimeter=0;'
+            cell = ET.SubElement(root, 'mxCell', attrs)
+            geo = ET.SubElement(cell, 'mxGeometry', {'relative': '1', 'as': 'geometry'})
+            for name, point in [('sourcePoint', points[0]), ('targetPoint', points[-1])]:
+                ET.SubElement(geo, 'mxPoint', {'x': str(point[0]), 'y': str(point[1]), 'as': name})
+            waypoints = ET.SubElement(geo, 'Array', {'as': 'points'})
+            for x,y in points[1:-1]:
+                ET.SubElement(waypoints, 'mxPoint', {'x': str(x), 'y': str(y)})
+        else:
+            attrs['vertex'] = '1'
+            attrs['value'] = shape.get('text', '')
+            if kind == 'text':
+                attrs['style'] = common + 'text;strokeColor=none;fillColor=' + shape.get('background', 'none') + ';align=' + shape.get('align', 'left') + ';verticalAlign=top;spacing=0;whiteSpace=wrap;fontSize=' + str(shape['size']) + ';' + ('fontStyle=1;' if shape.get('bold') else '')
+            else:
+                attrs['style'] = common + ('ellipse;' if kind == 'ellipse' else '') + 'fillColor=' + shape['fill'] + ';'
+            cell = ET.SubElement(root, 'mxCell', attrs)
+            ET.SubElement(cell, 'mxGeometry', {'x': str(shape['x']-dx), 'y': str(shape['y']-dy), 'width': str(shape['width']), 'height': str(shape['height']), 'as': 'geometry'})
+    return page
+
 for view in model['views']:
-    graph = ir_to_graph(model, view['nodes'])
-    if not view['nodes']:
-        graph['nodes'], graph['edges'] = [], []
-    for node in graph['nodes']:
-        source = next(n for n in model['nodes'] if n['id'] == node['id'])
-        node['link'] = '../../' + source['provenance']['path']
-    height, positions, edges = 0, {}, {}
-    for line in payload['plain'][view['id']].splitlines():
-        tokens = shlex.split(line)
-        if not tokens:
-            continue
-        if tokens[0] == 'graph':
-            height = float(tokens[3])
-        elif tokens[0] == 'node':
-            positions[tokens[1]] = (float(tokens[2]), float(tokens[3]))
-        elif tokens[0] == 'edge':
-            edges[(tokens[1], tokens[2])] = [(float(tokens[4 + 2 * i]), float(tokens[5 + 2 * i])) for i in range(int(tokens[3]))]
-    page = ET.fromstring(wrap_page(page_cells(graph, height, positions, edges), page_id=view['id'], name=view['name']))
-    _annotate_page(page, model, selected=view['nodes'])
-    for cell in page.iter('mxCell'):
-        eid = cell.get('data-model-id')
-        edge = next((e for e in model['edges'] if e['id'] == eid), None)
-        if edge:
-            cell.set('data-provenance', json.dumps(edge['provenance']))
+    if view['id'] in payload.get('scenes', {}):
+        page = scene_page(view, payload['scenes'][view['id']])
+    else:
+        graph = ir_to_graph(model, view['nodes'])
+        if not view['nodes']:
+            graph['nodes'], graph['edges'] = [], []
+        for node in graph['nodes']:
+            source = next(n for n in model['nodes'] if n['id'] == node['id'])
+            node['link'] = '../../' + source['provenance']['path']
+        height, positions, edges = 0, {}, {}
+        for line in payload['plain'][view['id']].splitlines():
+            tokens = shlex.split(line)
+            if not tokens:
+                continue
+            if tokens[0] == 'graph':
+                height = float(tokens[3])
+            elif tokens[0] == 'node':
+                positions[tokens[1]] = (float(tokens[2]), float(tokens[3]))
+            elif tokens[0] == 'edge':
+                edges[(tokens[1], tokens[2])] = [(float(tokens[4 + 2 * i]), float(tokens[5 + 2 * i])) for i in range(int(tokens[3]))]
+        page = ET.fromstring(wrap_page(page_cells(graph, height, positions, edges), page_id=view['id'], name=view['name']))
+        _annotate_page(page, model, selected=view['nodes'])
+        for cell in page.iter('mxCell'):
+            eid = cell.get('data-model-id')
+            edge = next((e for e in model['edges'] if e['id'] == eid), None)
+            if edge:
+                cell.set('data-provenance', json.dumps(edge['provenance']))
     single = ET.Element('mxfile', {'host': 'local-architecture', 'agent': 'drawio-skill-3.4.3'})
     single.append(page)
     ET.indent(single, space='  ')

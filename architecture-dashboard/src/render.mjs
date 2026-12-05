@@ -1,3 +1,4 @@
+import { umlScene, sceneSvg } from './uml-render.mjs';
 import { instance } from '@viz-js/viz';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -37,11 +38,14 @@ function drawio(payload) {
   });
 }
 export async function render(model) {
-  const renderer = await viz, svg = {}, plain = {};
+  const renderer = await viz, svg = {}, plain = {}, scenes = {};
   for (const view of model.views) {
+    if (view.uml) {
+      const scene = umlScene(model, view); scenes[view.id] = scene; svg[view.id] = sceneSvg(scene, view); continue;
+    }
     const graph = dot(model, view);
     svg[view.id] = renderer.renderString(graph, { format: 'svg', engine: 'dot' });
     plain[view.id] = renderer.renderString(graph, { format: 'plain', engine: 'dot' });
   }
-  return { svg, drawio: await drawio({ model, plain }) };
+  return { svg, drawio: await drawio({ model, plain, scenes }) };
 }

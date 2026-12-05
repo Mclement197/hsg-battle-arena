@@ -72,6 +72,7 @@ test('native drawio pages are structurally valid and preserve relative provenanc
     assert.match(xml,/data-provenance/); assert.match(xml,/data-model-id/); assert.match(xml,/link="\.\.\/\.\.\//);
   }
   assert.match(diagrams.drawio.all,/id="overview"/); assert.match(diagrams.drawio.all,/id="game"/); assert.match(diagrams.drawio.all,/id="usage"/);
+  for (const id of ['component','sequence','class']) assert.ok(diagrams.drawio.all.includes('id="'+id+'"'));
 });
 test('empty/missing products do not invent dangling native diagram cells', async t => {
   const f=await fixture(); t.after(f.cleanup); await rm(path.join(f.root,'game'),{recursive:true}); await rm(path.join(f.root,'usage-dashboard'),{recursive:true});
@@ -114,11 +115,17 @@ test('public /graphs deployment scopes assets, metadata, downloads and refresh s
   const script = await request(url,'/graphs/app.js',headers);
   assert.ok(script.body.includes("fetch(basePath + '/api/model'"));
   assert.ok(script.body.includes("basePath + '/sources/'"));
-  for (const view of ['overview','game','usage','all']) {
+  for (const view of ['overview','game','usage','component','sequence','class','all']) {
     const d = await request(url,'/graphs/diagrams/'+view+'.drawio',headers);
     assert.equal(d.status,200); assert.equal(d.headers['content-disposition'],'attachment; filename="hsg-'+view+'.drawio"');
     assert.match(d.body,/<mxfile/);
   }
+  for (const view of ['overview','game','usage','component','sequence','class']) {
+    const diagram = await request(url,'/graphs/diagrams/'+view+'.svg',{...headers,Origin:'https://discord.com','Sec-Fetch-Site':'cross-site'});
+    assert.equal(diagram.status,200); assert.match(diagram.body,/<svg/);
+    assert.equal((await request(url,'/graphs/diagrams/'+view+'.svg',headers,'HEAD')).body,'');
+  }
+  for (const denied of ['other.svg','component.json','sequence.svg/extra','class.svg%00','all.svg']) assert.equal((await request(url,'/graphs/diagrams/'+denied,headers)).status,404,denied);
   for (const path of ['/','/api/model','/graphs-other/api/model','/graphs//api/model','/graphs/%2e%2e/.env','/graphs/../api/model','/graphs/diagrams/../../README.md','/graphs/diagrams/game.drawio/README.md','/graphs/diagrams/game.drawio%00','/graphs/diagrams/all.svg','/graphs/src/model.mjs']) assert.equal((await request(url,path,headers)).status,404,path);
   assert.equal((await request(url,'/graphs/api/model',{Host:'evil.example'})).status,421);
   assert.equal((await request(url,'/graphs/api/model',{...headers,Origin:'https://discord.com'})).status,403);

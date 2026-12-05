@@ -2,7 +2,18 @@
 const basePath = document.querySelector('meta[name="architecture-base-path"]').content;
 const $ = id => document.getElementById(id);
 let model = null, revision = null, timer = null, polling = false, submitting = false, cooldownUntil = 0, requestError = '';
-const viewId = () => ['overview','game','usage'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+const viewIds = ['overview','game','component','sequence','class','usage'];
+const gameViews = new Set(['game','component','sequence','class']);
+const captions = {
+  overview: 'Containment is not a runtime dependency. Source links and extracted imports below are the evidence. Scroll the canvas for large views.',
+  game: 'Bot, Friend and Groups are distinct game modes. Flow arrows are authored interpretations, not a runtime trace. Scroll the canvas for large views.',
+  component: 'UML component connections show responsibilities and interfaces; they are not deployment links. Source-backed explanations follow. Scroll the canvas for large views.',
+  sequence: 'UML lifelines and messages describe an authored interaction, not an execution trace. Read alternative paths as alternatives, not concurrent actions. Scroll the canvas for large views.',
+  class: 'UML relationships distinguish real JavaScript classes from conceptual state records; multiplicity and ownership are authored interpretations. Scroll the canvas for large views.',
+  usage: 'Reporting components do not consume game state. Flow arrows are authored interpretations. Source-backed explanations follow. Scroll the canvas for large views.'
+};
+const lectureHeading = { component: 'Lecture 04 · Components', sequence: 'Lecture 04 · Sequence', class: 'Lecture 05 · Classes' };
+const viewId = () => viewIds.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
 function sourceLink(path, line = 1) {
   const a = document.createElement('a'); a.className = 'source';
   a.href = basePath + '/sources/' + path + '#L' + line; a.target = '_blank'; a.rel = 'noopener';
@@ -11,10 +22,35 @@ function sourceLink(path, line = 1) {
 function showView() {
   if (!model) return;
   const id = viewId(), view = model.views.find(v => v.id === id);
+  if (!view) {
+    $('diagram').hidden = true;
+    $('steps').replaceChildren();
+    issue('This diagram is not available in the current source snapshot. Awaiting the updated renderer.');
+    return;
+  }
   document.querySelectorAll('[data-view]').forEach(a => a.setAttribute('aria-current', a.dataset.view === id ? 'page' : 'false'));
   $('title').textContent = view.name; $('summary').textContent = view.summary;
+  $('diagram-caption').textContent = captions[id];
+  const explanation = Array.isArray(view.explanation) ? view.explanation : [];
+  $('presentation-section').hidden = !explanation.length;
+  $('presentation-heading').textContent = lectureHeading[id] || 'Five presentation points';
+  $('presentation-points').replaceChildren(...explanation.map(point => {
+    const li = document.createElement('li'), title = document.createElement('strong'), body = document.createElement('p');
+    title.textContent = point.title; body.textContent = point.text;
+    li.append(title, body); return li;
+  }));
+  $('modes-section').hidden = id !== 'game' || !view.modes?.length;
+  $('modes-list').replaceChildren(...(id === 'game' ? view.modes || [] : []).map(mode => {
+    const li = document.createElement('li'), title = document.createElement('strong'), body = document.createElement('p');
+    title.textContent = mode.label; body.textContent = mode.detail;
+    li.append(title, body); return li;
+  }));
+  $('rules-note').textContent = model.views.find(item => item.id === 'game')?.rulesNote || '';
+  $('evidence-intro').textContent = gameViews.has(id)
+    ? 'Read authored notes beside the diagram; check current definitions below. Lecture 08: keep diagrams and documentation consistent with source.'
+    : 'Each component is linked to local extracted metadata. These links never expose raw source.';
   $('diagram').src = basePath + '/diagrams/' + id + '.svg?revision=' + revision;
-  $('diagram').alt = view.name + '. Full component explanations and source evidence follow.';
+  $('diagram').alt = view.name + '. A text explanation and source evidence follow the diagram.';
   $('diagram').hidden = false;
   $('download').href = basePath + '/diagrams/' + id + '.drawio';
   $('svg-download').href = basePath + '/diagrams/' + id + '.svg';
@@ -25,7 +61,7 @@ function showView() {
   });
   $('steps').replaceChildren(...steps);
   if (!steps.length) { const li = document.createElement('li'); li.textContent = 'No supported component definitions found. Check the source inventory for missing files or parse failures.'; $('steps').append(li); }
-  $('rules-section').hidden = id !== 'game' || !Object.keys(model.rules).length;
+  $('rules-section').hidden = !gameViews.has(id) || !Object.keys(model.rules).length;
   $('rules').replaceChildren(...Object.entries(model.rules).map(([key, value]) => {
     const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
     dt.textContent = key; dd.textContent = key === 'turnMs' ? value + ' ms' : value;
@@ -36,7 +72,7 @@ function showView() {
 function inventory() {
   if (!model) return;
   const query = $('filter').value.toLowerCase(), id = viewId();
-  const files = model.files.filter(f => (id === 'overview' || f.path.startsWith(id === 'game' ? 'game/' : 'usage-dashboard/')) && f.path.toLowerCase().includes(query));
+  const files = model.files.filter(f => (id === 'overview' || f.path.startsWith(gameViews.has(id) ? 'game/' : 'usage-dashboard/')) && f.path.toLowerCase().includes(query));
   $('coverage').textContent = files.length + ' matching files · ' + model.coverage.files + ' scanned in checkout · ' + model.imports.length + ' extracted local imports';
   $('policy').textContent = model.coverage.policy;
   const errors = model.files.filter(f => f.parseError);
@@ -75,6 +111,7 @@ async function poll() {
     $('checked').textContent = 'Checked ' + new Date(next.checkedAt).toLocaleTimeString() + ' · revision ' + next.metadata.revision.slice(0,8) + ' · generation ' + next.generation;
     issue(next.status === 'ready' ? requestError : 'The last scan or render failed. Showing the last good architecture; automatic retry continues. Check source limits and local prerequisites.');
     if (changed) { revision = next.generationId; showView(); }
+    if (!next.views.some(view => view.id === viewId())) issue('This diagram is not available in the current source snapshot. Awaiting the updated renderer.');
   } catch {
     $('status').textContent = 'Source connection unavailable';
     issue('Cannot reach the local architecture server. Previous diagram retained. Start npm start; this page retries automatically.');

@@ -25,3 +25,22 @@ test('every owned dashboard shell exposes the same accessible header Home link',
     assert.match(header, /<a\b[^>]*class="[^"]*dashboard-home[^"]*"[^>]*href="https:\/\/afp\.mclement\.ch\/"[^>]*aria-label="Home — AFP project hub"[^>]*>Home<\/a>/, file);
   }
 });
+
+
+test('six view navigation, evidence, inventory, exports and keyboard scaling stay wired', async () => {
+  const html = await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+  const js = await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  const css = await readFile(new URL('../public/styles.css',import.meta.url),'utf8');
+  for (const id of ['overview','game','component','sequence','class','usage']) {
+    assert.ok(html.includes('href="#'+id+'" data-view="'+id+'"'), id);
+    assert.ok(js.includes('  ' + id + ':'), 'caption: '+id);
+  }
+  for (const token of ["gameViews.has(id) ? 'game/' : 'usage-dashboard/'", 'viewIds.includes(location.hash.slice(1))', "'/diagrams/' + id + '.svg?revision='", "'/diagrams/' + id + '.drawio'", "'/diagrams/' + id + '.svg'"]) assert.ok(js.includes(token), token);
+  assert.ok(html.includes('href="{{BASE_PATH}}/diagrams/all.drawio" download'));
+  assert.ok(html.includes('href="{{BASE_PATH}}/infrastructure"'));
+  for (const token of ['id="diagram-caption"', 'id="evidence-intro"', 'tabindex="0" aria-label="Architecture diagram', 'value="200">200%']) assert.ok(html.includes(token), token);
+  assert.ok(css.includes('.canvas.zoom-200 img'));
+  for (const token of ['view.explanation', 'point.title', 'point.text', 'view.modes', 'mode.label', 'mode.detail', 'rulesNote']) assert.ok(js.includes(token), token);
+  assert.ok(!js.includes('const presentationPoints ='), 'presentation must derive from model');
+  for (const id of ['modes-section','modes-list','rules-note','presentation-section','presentation-points']) assert.ok(html.includes('id="'+id+'"'), id);
+});

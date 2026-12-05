@@ -11,7 +11,7 @@ test('Acorn extracts exact import lines, methods and numeric rules; products are
   assert.equal(model.rules.turnMs, 15000);
   assert.deepEqual(model.imports[0], { from:'game/src/server.mjs', to:'game/src/engine.mjs', line:1, evidence:'extracted' });
   assert.equal(snapshot.source.get('game/src/engine.mjs').symbols.find(s => s.name === 'vote').line, 2);
-  assert.deepEqual(model.views.map(v => v.nodes.length), [5,8,8]);
+  assert.deepEqual(model.views.map(v => [v.id,v.nodes.length]), [['overview',5],['game',11],['usage',8],['component',7],['sequence',4],['class',11]]);
   assert.ok(!model.edges.some(e => (e.source.startsWith('g-') && e.target.startsWith('u-')) || (e.source.startsWith('u-') && e.target.startsWith('g-'))));
   assert.ok(model.nodes.every(n => n.properties.evidence === 'inferred' && !n.provenance.path.startsWith('/')));
   assert.ok(!JSON.stringify(model).includes('UNPUBLISHED_RAW_TELEMETRY'));
