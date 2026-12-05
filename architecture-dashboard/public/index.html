@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="architecture-base-path" content="{{BASE_PATH}}">
+  <title>Architecture graphs — AFP</title>
+  <link rel="icon" href="/hub-assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{BASE_PATH}}/styles.css">
+  <script src="{{BASE_PATH}}/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to architecture</a>
+  <div class="site-shell">
+    <header class="site-header">
+      <a class="brand" href="#overview" aria-label="AFP architecture graphs — repository overview"><span class="brand-mark">A<span>/</span>F<span>/</span>P</span><span class="brand-caption">Architecture graphs</span></a>
+      <div class="sync"><span id="status" role="status">Loading source…</span><span id="checked">Waiting for first scan</span></div>
+      <a class="dashboard-home" href="https://afp.mclement.ch/" aria-label="Home — AFP project hub">Home</a>
+    </header>
+    <div class="view-bar">
+      <nav aria-label="Architecture views">
+        <a href="#overview" data-view="overview" aria-current="page">Repository overview</a>
+        <a href="#game" data-view="game">Battle game</a>
+        <a href="#usage" data-view="usage">Usage dashboard</a>
+      </nav>
+      <a class="infrastructure-link" href="{{BASE_PATH}}/infrastructure">How it runs ↗</a>
+    </div>
+    <main id="main" tabindex="-1">
+      <section class="intro">
+        <h1 id="title">Repository overview</h1>
+        <p id="summary">Reading the local working tree…</p>
+      </section>
+      <div id="error" role="alert" hidden></div>
+      <div class="workspace">
+        <section class="map" aria-labelledby="diagram-heading">
+          <div class="toolbar">
+            <h2 id="diagram-heading">Architecture map</h2>
+            <div class="actions">
+              <button id="regenerate" type="button">Regenerate</button>
+              <div class="scale-control"><label for="zoom">Scale</label><select id="zoom"><option value="fit">Fit width</option><option value="100">100%</option><option value="125">125%</option></select></div>
+              <a class="export-link" id="download" href="{{BASE_PATH}}/diagrams/overview.drawio" download>Editable .drawio</a>
+              <a class="export-link" id="svg-download" href="{{BASE_PATH}}/diagrams/overview.svg" download>SVG</a>
+            </div>
+          </div>
+          <div class="canvas fit" id="canvas" tabindex="0" aria-label="Architecture diagram. Scroll for large views." aria-describedby="diagram-caption"><img id="diagram" src="{{BASE_PATH}}/diagrams/overview.svg" alt="Architecture map. A text explanation of every component follows." hidden></div>
+          <p class="caption" id="diagram-caption">Flow arrows are authored interpretations. Source links and extracted imports below are the evidence. Scroll the canvas for large views.</p>
+        </section>
+        <section class="explanation" aria-labelledby="evidence-heading">
+          <h2 id="evidence-heading">How this works</h2>
+          <p>Each component is linked to local extracted metadata. These links never expose raw source.</p>
+          <ol id="steps"></ol>
+        </section>
+      </div>
+      <section class="facts" id="rules-section" hidden><h2>Extracted battle rules</h2><dl id="rules"></dl></section>
+      <section class="inventory" aria-labelledby="inventory-heading">
+        <details class="inventory-disclosure">
+          <summary><span class="inventory-heading" id="inventory-heading">Search source inventory &amp; imports</span><span id="coverage">Allowlisted local files only.</span></summary>
+          <div class="inventory-content">
+            <div class="inventory-head"><label for="filter">Find a source file<input id="filter" type="search" placeholder="e.g. engine.mjs" autocomplete="off"></label><p>Expand a file for extracted definitions, imports and metadata links.</p></div>
+            <p id="policy"></p>
+            <p id="warnings" role="status"></p>
+            <div id="files"></div>
+          </div>
+        </details>
+      </section>
+      <footer>
+        <div class="footer-context"><p><strong>One repository. Independent products.</strong> Source architecture, not running health. No telemetry is collected here.</p><a class="all-download" href="{{BASE_PATH}}/diagrams/all.drawio" download>Download all views .drawio</a></div>
+        <p class="export-note">Offline rendering with Graphviz WASM and drawio-skill. Open downloaded files in the free diagrams.net desktop app. This explorer does not contact an external diagram service. Manual edits belong in a separate copy; generated downloads are replaced from source.</p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

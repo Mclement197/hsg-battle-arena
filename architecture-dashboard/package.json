@@ -1,0 +1,18 @@
+{
+  "name": "hsg-architecture-dashboard",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "generate": "node src/generate.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@viz-js/viz": "3.31.0",
+    "acorn": "8.15.0"
+  }
+}
