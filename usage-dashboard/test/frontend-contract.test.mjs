@@ -801,7 +801,7 @@ test('installation skill chart uses named daily counts once, date filters and ob
   assert.equal(ui.get('model-control').hidden, true);
   const panel = ui.get('installation-skills');
   assert.match(allText(panel), /Successful named skill instruction reads only, not completed workflows/);
-  assert.match(allText(panel), /observation since.*10 Oct.*no historical backfill/);
+  assert.match(allText(panel), /Tracking start date unavailable\. Only recorded skill reads are shown; earlier reads are not included/);
   assert.match(allText(panel), /Selected dates: 2026-10-12 to 2026-10-12/);
   assert.match(allText(panel), /Observer health fresh.*idle.*Last heartbeat/);
   assert.match(allText(panel), /research.*3 reads/);
@@ -819,6 +819,23 @@ test('installation skill chart uses named daily counts once, date filters and ob
   assert.match(allText(all), /8 reads.*2 reads/);
   await ui.activeLoaded;
   assert.equal(ui.get('active-agents-status').textContent, 'Idle · no agents running');
+});
+
+test('skill tracking notice uses the active start date, not initialization, and survives health refresh', async () => {
+  const data = observedInstallationSkills();
+  data.installationDetails.skills.coverage.observationStartedAt = '2026-10-08T08:00:00.000Z';
+  data.installationDetails.skills.coverage.activationStartedAt = '2026-10-10T08:00:00.000Z';
+  const ui = frontend({ boot: true, path: '/usage/skills', payload: data }); await ui.loaded;
+  const expected = 'Skill-read tracking started on 10 Oct 2026, 10:00 (Europe/Zurich). ' +
+    'Only reads recorded since then are shown; earlier reads are not included.';
+  assert.equal(ui.get('installation-skills').children[2].textContent, expected);
+  assert.doesNotMatch(allText(ui.get('installation-skills')), /8 Oct 2026|reset/i);
+  const receipt = structuredClone(data);
+  receipt.installationDetails.skills.coverage.freshness = 'stale';
+  receipt.installationDetails.skills.reason = 'observer_stale';
+  ui.setPayload(receipt); await ui.loadUsage({ quiet: true });
+  assert.equal(ui.get('installation-skills').children[2].textContent, expected);
+  assert.match(ui.get('installation-skills').children[1].textContent, /Observer health stale/);
 });
 
 test('healthy skill observer discloses incomplete coverage for positive and empty counts without losing inventory search', async () => {

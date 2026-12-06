@@ -824,11 +824,12 @@
       return { ...entry, lastLabel: dateKey(last) === entry.lastDate
         ? fullDateFormat.format(new Date(last)) + ' Zurich' : entry.lastDate + ' (Europe/Zurich)' };
     }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-    box.append(element('h2', '', 'Skill instruction reads'), element('p', 'fine-print', installationSkillHealth(skills)), limits,
+    box.append(element('h2', '', 'Skill instruction reads'), element('p', 'fine-print', installationSkillHealth(skills)),
+      element('p', 'fine-print', coverage.activationStartedAt
+        ? 'Skill-read tracking started on ' + fullDateFormat.format(new Date(coverage.activationStartedAt)) +
+          ' (Europe/Zurich). Only reads recorded since then are shown; earlier reads are not included.'
+        : 'Tracking start date unavailable. Only recorded skill reads are shown; earlier reads are not included.'), limits,
       element('p', 'fine-print', 'Successful named skill instruction reads only, not completed workflows. ' +
-        (coverage.activationStartedAt ? 'Initialization receipt '+fullDateFormat.format(new Date(coverage.observationStartedAt))+
-          ' Zurich; active observation for this instrumentation started '+fullDateFormat.format(new Date(coverage.activationStartedAt)) :
-          'Best-effort observation since '+fullDateFormat.format(new Date(coverage.observationStartedAt))) + ' Zurich; no historical backfill. ' +
         'Selected dates: ' + range.start + ' to ' + range.end + ' (Europe/Zurich). Model filters do not apply. ' +
         'Counts can be incomplete during observer gaps.'));
     if (!entries.length) {
