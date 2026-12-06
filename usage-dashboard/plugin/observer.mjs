@@ -53,9 +53,13 @@ export function extractSkillName(event) {
     return validSkillName(name) && record(d) && d.name === name && typeof d.content === 'string' ? name : null;
   }
   if (event.toolName !== 'read') return null;
-  if (event.params.cursor !== undefined || event.params.offset !== undefined && event.params.offset !== 1) return null;
+  // The real read tool uses one-based lines and a zero-based character cursor.
+  if (event.params.cursor !== undefined && event.params.cursor !== 0 || event.params.offset !== undefined && event.params.offset !== 1) return null;
   const p = event.params.path;
-  if (typeof p !== 'string' || p.length > LIMITS.path || /[\u0000-\u001f\u007f]/u.test(p) || !(path.isAbsolute(p) || p.startsWith('~/')) || path.posix.basename(p) !== 'SKILL.md') return null;
+  // Relative paths and host-owned virtual locators are valid read inputs too.
+  // Extract the declared name from returned frontmatter, never a locator/directory.
+  // This does not authenticate membership in the installed eligible catalog.
+  if (typeof p !== 'string' || p.length > LIMITS.path || /[\u0000-\u001f\u007f]/u.test(p) || path.posix.basename(p) !== 'SKILL.md') return null;
   const d = record(event.result.details) ? event.result.details : event.result;
   if (!['text', 'truncated'].includes(d.kind) || typeof d.content !== 'string') return null;
   // Read the actual file's frontmatter, not its directory name. Restrict to simple scalars.

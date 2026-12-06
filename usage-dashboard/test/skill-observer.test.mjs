@@ -35,7 +35,27 @@ test('actual SKILL.md read uses frontmatter name, not directory alias', () => {
   assert.equal(extractSkillName(readEvent('---\nname: real-name\nname: duplicate\n---\nBody')), null);
   assert.equal(extractSkillName(readEvent('name: real-name\nNo frontmatter')), null);
   assert.equal(extractSkillName({ ...readEvent(), params: { path: '/skills/real-name/README.md' } }), null);
-  assert.equal(extractSkillName({ ...readEvent(), params: { path: 'relative/SKILL.md' } }), null);
+  assert.equal(extractSkillName({ ...readEvent(), params: { path: 'relative/SKILL.md' } }), 'real-name');
+});
+test('successful initial reads accept runtime relative paths, virtual locators and zero cursor', () => {
+  // Installed read schema: relative/absolute path, one-based offset, zero-based cursor.
+  // Name evidence still comes exclusively from the returned document, not the locator.
+  for (const path of ['SKILL.md', '../skills/alias/SKILL.md', '~/skills/alias/SKILL.md',
+    'workspace-skill://workspace/alias/SKILL.md', 'node://example/skills/alias/SKILL.md']) {
+    for (const start of [{}, {offset:1}, {cursor:0}, {offset:1,cursor:0}]) {
+      for (const wrapped of [true, false]) {
+        const e=readEvent();e.params={path,...start};
+        if (!wrapped) e.result=e.result.details;
+        assert.equal(extractSkillName(e),'real-name',JSON.stringify({path,...start,wrapped}));
+      }
+    }
+  }
+  for (const start of [{offset:2},{offset:0},{cursor:1},{cursor:-1},{cursor:'0'},{offset:2,cursor:0}]) {
+    const e=readEvent();e.params={...e.params,...start};assert.equal(extractSkillName(e),null);
+  }
+  for (const path of ['', 'SKILL.md/extra', 'relative/README.md', 'relative/\u0000/SKILL.md']) {
+    const e=readEvent();e.params={path};assert.equal(extractSkillName(e),null);
+  }
 });
 test('no arbitrary JavaScript, shell, tool results, or search-string inference', () => {
   for (const toolName of ['exec', 'skills_search', 'web_fetch']) {

@@ -92,6 +92,31 @@ test('direct full SKILL.md read counts actual frontmatter; truncated/search/oute
   await o.drain(); assert.equal(writes.length,1); await o.stop();
 });
 
+test('installation counts successful initial relative and virtual reads with durable replay dedup', async () => {
+  const io=memoryIO();
+  const make=()=>createObserver({allowlistPath:config.allowlistPath,eventsPath:config.skillEventsPath,observationScope:'installation'},null,io,()=>at);
+  const observer=make();await observer.start();
+  const events=[
+    {path:'../skills/alias/SKILL.md'},
+    {path:'/skills/alias/SKILL.md',cursor:0},
+    {path:'workspace-skill://workspace/alias/SKILL.md',offset:1,cursor:0},
+    {path:'node://example/skills/alias/SKILL.md'}
+  ].map((params,i)=>({toolName:'read',toolCallId:'initial-path-'+i,params,
+    result:{details:{kind:'text',content:'---\nname: research\n---\nPRIVATE INSTRUCTIONS'}}}));
+  for (const e of events) {observer.handler(e,ctx);observer.handler(e,ctx);}
+  observer.handler({...events[0],toolName:'exec',toolCallId:'outer',params:{command:'cat ../skills/alias/SKILL.md'}},ctx);
+  await observer.drain();await observer.stop();
+  const reload=make();await reload.start();
+  for (const e of events) reload.handler(e,ctx);
+  reload.handler({...events[0],toolCallId:'genuine-reread'},ctx);
+  await reload.drain();await reload.stop();
+  const ledger=JSON.parse(io.files.get(config.skillEventsPath));
+  assert.equal(ledger.seenIds.length,5);assert.equal(ledger.daily[0].count,5);
+  const s=snap(ms),reads=await readInstallationSkills(config,s,new Date(ms),ledgerFixture(io));
+  assert.deepEqual(publicInstallationSkills(reads,s).daily,[{name:'research',date:range.start,count:5}]);
+  assert.doesNotMatch(JSON.stringify([...io.files.values()]),/PRIVATE|INSTRUCTIONS|alias|node:|workspace-skill:|sessionKey|toolCallId/);
+});
+
 test('event identities dedup across reloads; conflicting IDs are excluded; timestamps use EVENT Zurich days', async () => {
   const io = fixture([event(),event(),event('b'),{...event('c'),at:'2026-10-13T00:15:00.000Z',observedSince:'2026-10-12T21:00:00.000Z'},
     event('d'), {...event('d'),skill:'ponytail'}]);
@@ -184,7 +209,7 @@ test('security: kind text EOF suffix with frontmatter never counts as an initial
   const io=memoryIO();const o=createObserver({allowlistPath:config.allowlistPath,eventsPath:config.skillEventsPath,observationScope:'installation'},null,io,()=>at);
   o.start();await o.drain();
   const body=['---','name: research','---','PRIVATE'].join(String.fromCharCode(10));
-  for(const patch of [{offset:10},{offset:99},{offset:0},{cursor:0},{cursor:'opaque'},{offset:1,cursor:0}]) {
+  for(const patch of [{offset:10},{offset:99},{offset:0},{cursor:1},{cursor:'opaque'},{offset:10,cursor:0}]) {
     o.handler({toolName:'read',toolCallId:JSON.stringify(patch),params:{path:'/skills/research/SKILL.md',...patch},result:{details:{kind:'text',content:body}}},ctx);
   }
   await o.drain();assert.equal(io.writes.length,0);

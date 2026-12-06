@@ -797,11 +797,15 @@
 
   function renderInstallationSkills(skills) {
     const box = $('installation-skills'); box.hidden = false; box.replaceChildren();
+    const limits = element('p', 'fine-print',
+      'Counts are observed complete instruction loads through supported skills_read and complete file-read paths, not all skill reads. ' +
+      'Shell reads, other native/external tool reads, injected instructions, partial/chunked loads, and unreviewed skills are not covered. ' +
+      'Fresh observer health means the observer is available, not that read coverage is complete.');
     if (skills?.status !== 'partial') {
       box.append(element('h2', '', 'Skill reads unavailable'), element('p', 'fine-print',
         skills?.reason === 'no_installation_skill_instrumentation'
           ? 'Installation-wide named skill instruction reads have no supported instrumentation enabled. Observation is not enabled; this is not a navigation failure or zero skill use. No count or skill catalog is inferred from tokens or agents.'
-          : 'No usable named skill instruction-read observation is available. Missing evidence is not zero use.'));
+          : 'No usable named skill instruction-read observation is available. Missing evidence is not zero use.'), limits);
       return;
     }
     const coverage = skills.coverage;
@@ -820,7 +824,7 @@
       return { ...entry, lastLabel: dateKey(last) === entry.lastDate
         ? fullDateFormat.format(new Date(last)) + ' Zurich' : entry.lastDate + ' (Europe/Zurich)' };
     }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-    box.append(element('h2', '', 'Skill instruction reads'), element('p', 'fine-print', installationSkillHealth(skills)),
+    box.append(element('h2', '', 'Skill instruction reads'), element('p', 'fine-print', installationSkillHealth(skills)), limits,
       element('p', 'fine-print', 'Successful named skill instruction reads only, not completed workflows. ' +
         (coverage.activationStartedAt ? 'Initialization receipt '+fullDateFormat.format(new Date(coverage.observationStartedAt))+
           ' Zurich; active observation for this instrumentation started '+fullDateFormat.format(new Date(coverage.activationStartedAt)) :

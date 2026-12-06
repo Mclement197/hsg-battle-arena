@@ -2,7 +2,18 @@
 
 A public, read-only, responsive AI usage dashboard at **https://afp.mclement.ch/usage**. This is a separate utility, not the HSG battle game.
 
-## Current release — 2026-12-04
+## Current release — 2026-12-06
+
+The confirmed undercounting repair is active: complete initial file reads now accept relative/virtual skill locators and explicit `cursor: 0`. The newly reviewed `chromium-temp-path-recovery` descriptor is also admitted by the public metadata and private policy. The Skills page permanently distinguishes observer health from read coverage.
+
+- **Real before/after proof:** a genuine relative-path read with `cursor: 0` previously added zero; after the authorized observer hot reload it added **exactly one**. A genuine canonical read of the newly reviewed skill also added **exactly one**. The ledger increased from 39 to 41 retained reads with every earlier receipt and the original activation/initialization timestamps preserved. These two deliberate verification reads are included in the totals. Virtual-host emission is fixture-tested, not live-verified.
+- The supported plugin reload applied generation 4 without a Gateway restart. The existing collector was refreshed and only `afp-usage.service` restarted at **15:54 CET**; units, resource settings and the collector schedule were unchanged. A first collector refresh failed and retained its prior snapshot; the bounded retry succeeded before deployment.
+- **287/287 automated tests passed.** Anonymous release checks verify fresh observer health, dated main-agent attribution, 41 observed reads, 147 distinct published skills / 1,275 per-agent catalog rows, and exact served-asset parity. Counts are dated observations, not permanent expected values. **32/32 real public browser checks** also passed across five viewport sizes, plus fresh desktop/mobile checks of the visible disclosure, newly reviewed skill search and no-match recovery; no console or asset errors were observed. These are browser-emulated viewports, not physical-device testing.
+- **Not all skill-loading methods are covered.** Genuine shell reads were reproduced as uncounted. Other native/external tools, automatically injected instructions, partial/chunked reads and unreviewed skills remain excluded. Supported OpenClaw `skills_read` / Code Mode `skills.read` are counted. No historical reconstruction, command-string counting or synthetic production events were added.
+
+Prefer the canonical complete skill-read tool when available; allowed fallback routes may remain uncounted. Fresh health means the observer is running, not that every skill load is observable. Reload already-open tabs for the explicit coverage disclosure. See [dated verification evidence](evidence/2026-12-06-skill-count-repair.json).
+
+## Previous release — 2026-12-04
 
 The Skills repair is deployed and [source commit d8711b0](https://github.com/Mclement197/hsg-battle-arena/commit/d8711b0b3a506013212d3a3bd6d52c746b326759) is on GitHub main. The collector and observer had already advanced, but the web service was still serving older preloaded code/assets. The release also fixes optional inventory validation rejecting valid totals and the old eight-agent attribution limit.
 
@@ -104,7 +115,7 @@ After changing the frontend source, restart only `afp-usage.service` and reload 
 
 ### Named skills
 
-The linked observer is active in the explicitly authorized installation scope. Read-only verification on **2026-12-04** found a valid version-4 ledger, advancing healthy heartbeat, actual activation/attribution start **2026-12-03T17:52:42.704Z**, and genuine named reads attributed to reviewed agents. The October initialization receipt is not evidence of earlier monitoring. Historical October activation failures below remain dated evidence, not current status.
+The linked observer is active in the explicitly authorized installation scope; the December 6 read-path repair and live increments are documented above. Read-only verification on **2026-12-04** found a valid version-4 ledger, advancing healthy heartbeat, actual activation/attribution start **2026-12-03T17:52:42.704Z**, and genuine named reads attributed to reviewed agents. The October initialization receipt is not evidence of earlier monitoring. Historical October activation failures below remain dated evidence, not current status.
 
 Named instruction reads are a separate **prospective opt-in**, not data supplied by usage.cost/sessions.usage. The version-4 ledger binds exact identities to reviewed skill and agent attribution, permanently excludes conflicts, uses exclusive writer ownership and retains 366 Zurich days of daily counts. Missing/truncated/rewound state remains unavailable or stale with known prior counts, never fresh zero. Do not bootstrap again, truncate/reset the ledger or infer historical reads. See [plugin/README.md](plugin/README.md) for integrity and privacy rules; no new observation scope, grants or Gateway reload is needed to deploy the web repair.
 

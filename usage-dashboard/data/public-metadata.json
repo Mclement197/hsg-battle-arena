@@ -626,6 +626,10 @@
     "local-audio-preview": {
       "descriptionHash": "353b4dd9bdef9d285a18774c5dec8af444f908739be38a9faf8490d1f592e025",
       "description": "Creates and verifies local music or sound previews before integration."
+    },
+    "chromium-temp-path-recovery": {
+      "descriptionHash": "f09d60ee117dcb67b48e5d255e642511ada1d995da078f9c6d95dadee9da54af",
+      "description": "Recover Chromium or Playwright Unix-socket path failures using a short private temporary directory, then verify browser rendering."
     }
   },
   "tasks": {
