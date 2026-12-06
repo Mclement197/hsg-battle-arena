@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-06",
+  "scope": "Targeted complete skill-load undercount repair; not universal read coverage",
+  "activation": {
+    "pluginId": "afp-skill-observer",
+    "generation": 4,
+    "sourceDigest": "cd5f604552b9cf6790de23b63e2820aed99c11074df252058224d4105321013d",
+    "restartRequired": false,
+    "gatewayProcessUnchanged": true,
+    "webServiceRestartedAt": "2026-12-06T14:54:45Z",
+    "serviceUnitsAndResourceSettingsUnchanged": true,
+    "collectorScheduleUnchanged": true,
+    "collectorFirstRefresh": "GATEWAY_READ_FAILED; previous snapshot retained",
+    "collectorRetry": "success before web restart"
+  },
+  "genuineReadChecks": {
+    "at": "2026-12-06T14:53:03.558Z",
+    "relativePathWithCursorZero": {
+      "skill": "graft",
+      "agent": "main",
+      "beforeRepairDelta": 0,
+      "afterReloadDelta": 1
+    },
+    "newReviewedCanonicalSkill": {
+      "skill": "chromium-temp-path-recovery",
+      "agent": "main",
+      "beforeReloadDelta": 0,
+      "afterReloadDelta": 1
+    },
+    "controlledReadsIncludedInTotals": true,
+    "previousRetained": 39,
+    "afterRetained": 41,
+    "allPreviousReceiptsPreserved": true,
+    "activationStartedAt": "2026-12-03T17:52:42.704Z",
+    "initializationReceiptAt": "2026-10-13T17:14:15.384Z",
+    "outerWrapperExtraCount": 0
+  },
+  "publicVerification": {
+    "at": "2026-12-06T14:55:33.928Z",
+    "origin": "https://afp.mclement.ch",
+    "anonymousStatus": 200,
+    "cacheControl": "no-store",
+    "liveStatus": "ok",
+    "catalogRows": 1275,
+    "distinctSkillNames": 147,
+    "reviewedAgentCount": 9,
+    "unreviewedDescriptorsExcluded": 0,
+    "observedReadCount": 41,
+    "targetAgentDaily": [
+      {
+        "name": "chromium-temp-path-recovery",
+        "date": "2026-12-06",
+        "agentId": "main",
+        "count": 1
+      },
+      {
+        "name": "graft",
+        "date": "2026-12-06",
+        "agentId": "main",
+        "count": 2
+      }
+    ],
+    "coverage": {
+      "observationStartedAt": "2026-10-13T17:14:15.384Z",
+      "activationStartedAt": "2026-12-03T17:52:42.704Z",
+      "attributionStartedAt": "2026-12-03T17:52:42.704Z",
+      "lastHeartbeatAt": "2026-12-06T14:55:17.683Z",
+      "lowerBound": true,
+      "historyComplete": false,
+      "freshness": "fresh",
+      "gaps": [
+        "best_effort_hooks",
+        "no_historical_backfill",
+        "reload_gaps_possible",
+        "retained_daily_window",
+        "inactive_before_activation",
+        "agent_attribution_partial"
+      ]
+    },
+    "assets": {
+      "app.js": {
+        "bytes": 109967,
+        "sha256": "0d645f1994b3588bfe6167d29b158e81eac029486d3cd08f98f8802c9919168c"
+      },
+      "styles.css": {
+        "bytes": 55175,
+        "sha256": "bd06746ee42c888ca925dc04b476863af4e9c5f5f60a325957279b3d00ba1253"
+      },
+      "index.html": {
+        "bytes": 23737,
+        "sha256": "21ab479384d11b84ae1fadad2e0fb1e74cd3e265f3e219ce536753926e44f54b"
+      }
+    },
+    "releaseSmoke": "passed"
+  },
+  "tests": {
+    "automated": {
+      "passed": 287,
+      "failed": 0
+    },
+    "publicBrowser": {
+      "passed": 32,
+      "failed": 0,
+      "consoleErrors": [],
+      "assetErrors": [],
+      "viewports": [
+        1440,
+        1280,
+        768,
+        390,
+        320
+      ],
+      "physicalDeviceTesting": false
+    },
+    "targetedPublicBrowser": [
+      {
+        "device": "desktop",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "allRows": 147,
+        "coverageDisclosureVisible": true,
+        "newReviewedSkillSearch": true,
+        "noMatchRecovery": true,
+        "noPageOverflow": true
+      },
+      {
+        "device": "mobile",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "allRows": 147,
+        "coverageDisclosureVisible": true,
+        "newReviewedSkillSearch": true,
+        "noMatchRecovery": true,
+        "noPageOverflow": true
+      }
+    ],
+    "fixtureCountsNotClaimedAsLive": true
+  },
+  "remainingLimitations": [
+    "Shell-based complete instruction output was reproduced as uncounted; no command-string parser was added.",
+    "Other native/external tools, injected instruction bodies, partial/chunked loads and unreviewed skills remain uncovered. Supported OpenClaw skills_read and Code Mode skills.read are covered.",
+    "Virtual skill locators are regression-fixture tested, not live host-emission verified.",
+    "Direct file-read frontmatter supplies a declared name, not catalog authentication.",
+    "Best-effort hooks, missing context, reload, queue, I/O and finite storage limits remain; healthy heartbeat does not prove complete coverage.",
+    "No historical backfill, ledger reset, transcript scraping or synthetic production event insertion."
+  ],
+  "privacy": "Only reviewed public names/agent aliases, aggregate counts, public asset hashes and sanitized operational outcomes; no credentials, raw session/call identities, instruction bodies or private paths."
+}

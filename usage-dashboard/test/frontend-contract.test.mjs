@@ -821,6 +821,42 @@ test('installation skill chart uses named daily counts once, date filters and ob
   assert.equal(ui.get('active-agents-status').textContent, 'Idle · no agents running');
 });
 
+test('healthy skill observer discloses incomplete coverage for positive and empty counts without losing inventory search', async () => {
+  const data = observedInstallationSkills();
+  const catalogRow = richSnapshot().skillCatalog[0];
+  data.skillCatalog = [
+    { ...catalogRow, id: 'research-main', name: 'research', observedReads: null, lastObservedAt: null },
+    { ...catalogRow, id: 'unread-main', name: 'unread', description: 'Not observed', observedReads: null, lastObservedAt: null }
+  ];
+  data.catalogCoverage = { status: 'available', source: 'skills.status', sampledAt: now.toISOString(),
+    agents: [{ agentId: 'main', status: 'available', sampledAt: now.toISOString() }],
+    excludedAgentCount: 0, unreviewedSkillCount: 0 };
+  const ui = frontend({ boot: true, path: '/usage/skills', payload: data }); await ui.loaded;
+  const checkDisclosure = () => {
+    const panel = ui.get('installation-skills');
+    const copy = allText(panel);
+    assert.match(copy, /Observer health fresh/);
+    assert.match(copy, /observed complete instruction loads.*not all skill reads/);
+    assert.match(copy, /supported skills_read and complete file-read paths/);
+    assert.match(copy, /Shell reads, other native\/external tool reads, injected instructions, partial\/chunked loads, and unreviewed skills are not covered/);
+    assert.match(copy, /observer is available, not that read coverage is complete/);
+    assert.equal(ui.get('installation-skill-search').getAttribute('aria-label'), 'Search installed skills');
+  };
+  checkDisclosure();
+  assert.equal(ui.get('installation-skills').children.find(node => node.tag === 'details')?.children[0].tag, 'summary');
+  assert.match(allText(ui.get('installation-skills')), /research.*8 reads/);
+  const search = ui.get('installation-skill-search'); search.value = 'unread'; search.dispatch('input');
+  assert.equal(ui.get('installation-skill-inventory-rows').children.length, 1);
+  assert.match(allText(ui.get('installation-skill-inventory-rows')), /No observed reads; not zero use/);
+  const empty = structuredClone(data); empty.installationDetails.skills.rows = []; empty.installationDetails.skills.daily = [];
+  ui.setPayload(empty); await ui.loadUsage({ quiet: true });
+  checkDisclosure();
+  assert.match(allText(ui.get('installation-skills')), /No observed reads in selected dates/);
+  assert.equal(ui.get('installation-skill-search').value, 'unread');
+  navigateMock(ui, '/usage/agents'); navigateMock(ui, '/usage/skills');
+  checkDisclosure();
+});
+
 test('installation skill receipts update health without repaint; events repaint; stale and read errors retain counts', async () => {
   const data = observedInstallationSkills();
   const ui = frontend({ boot: true, path: '/usage/skills', payload: data }); await ui.loaded;
