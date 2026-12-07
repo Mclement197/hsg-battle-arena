@@ -28,7 +28,7 @@ for(const id of Object.keys(ABILITIES))for(const side of ['A','B'])for(const mov
  for(const t of [.10,.20,.32,.385,.46,.52,.58,.59,.65,.76,.89,.99]){
   w.animate(t*2200);assert.deepEqual(w.releasePoint.toArray(),origin.toArray());assert.deepEqual(w.contactPoint.toArray(),dest.toArray());
   assert.ok(w.anchors.path(0).distanceTo(origin)<1e-8);assert.ok(w.anchors.path(1).distanceTo(dest)<1e-8);
-  assert.equal(fx.sparks.geometry.attributes.position.count,CINEMATIC_BUDGET.sparks);assert.equal(fx.light.castShadow,false);assert.equal(fx.group.children.length,9);
+  assert.equal(fx.sparks.geometry.attributes.position.count,CINEMATIC_BUDGET.sparks);assert.equal(fx.light.castShadow,false);assert.equal(fx.trail.material.forceSinglePass,true);assert.equal(fx.group.children.length,9);
   for(const o of [fx.sparks,fx.smoke,fx.trail,fx.arcs])assert.ok(Array.from(o.geometry.attributes.position.array).every(Number.isFinite));
   if(t===.20){const f=w.fighters[side],hand=f.root.getObjectByName('righthand').getWorldPosition(new T.Vector3()),foot=f.root.getObjectByName('rightfoot').getWorldPosition(new T.Vector3());assert.ok(w.anchors.emitter.distanceTo(fx.recipe.shape==='beat'?foot:hand)<.55,'charge follows physical attachment');}
  }

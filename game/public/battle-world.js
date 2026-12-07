@@ -955,7 +955,7 @@ export class CinematicCombat {
   this.emissive=new Map();props?.traverse(o=>{for(const m of o.material?(Array.isArray(o.material)?o.material:[o.material]):[])if(m.emissive&&!this.emissive.has(m))this.emissive.set(m,m.emissiveIntensity);});
   this.recipe=CINEMATIC_MOVES[label];if(!this.recipe)throw Error('Not an offensive cinematic: '+label);
   const r=this.recipe;this.group=new THREE.Group();this.group.name=label+' / cinematic';this.group.visible=false;
-  const basic=(color,opacity=1)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  const basic=(color,opacity=1)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,forceSinglePass:true});
   this.sparks=new THREE.Points(buffer(CINEMATIC_BUDGET.sparks),new THREE.PointsMaterial({color:r.accent,size:r.shape==='sheets'?.055:.038,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
   this.smoke=new THREE.Points(buffer(CINEMATIC_BUDGET.smoke),new THREE.PointsMaterial({color:r.color,map:smokeTexture(),size:.45,transparent:true,opacity:0,depthWrite:false}));
   this.trail=new THREE.Mesh(buffer(CINEMATIC_BUDGET.trailSegments*6),basic(r.color));
