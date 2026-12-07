@@ -338,6 +338,20 @@ export function projectilePosition(source,destination,progress,duration,gravity=
  const u=THREE.MathUtils.clamp(progress,0,1),p=source.clone().lerp(destination,u);p.y+=.5*gravity*duration*duration*u*(1-u);return p;
 }
 
+// Raycast the currently posed body once, starting near the chest to exclude rear wings.
+export function receiverContact(receiver,source){
+ // SkinnedMesh.updateMatrixWorld also refreshes attached bindMatrixInverse before CPU raycasts.
+ receiver.holder.updateMatrixWorld(true);
+ const chest=receiver.root.getObjectByName('chest')||receiver.root.getObjectByName('spine');
+ const center=chest?chest.getWorldPosition(new THREE.Vector3()):receiver.holder.localToWorld(new THREE.Vector3(0,1.1,0));
+ const direction=center.clone().sub(source).normalize(),start=center.clone().addScaledVector(direction,-.65);
+ const meshes=[];receiver.root.traverse(o=>{if(o.isSkinnedMesh&&o.visible&&!/paper|annotation|marking/i.test(o.material?.name||'')){o.computeBoundingSphere();meshes.push(o);}});
+ const hit=new THREE.Raycaster(start,direction,0,1.3).intersectObjects(meshes,false)[0];
+ let normal=direction.clone().negate();
+ if(hit?.face){const triangle=['a','b','c'].map(k=>hit.object.localToWorld(hit.object.getVertexPosition(hit.face[k],new THREE.Vector3())));normal=triangle[1].sub(triangle[0]).cross(triangle[2].sub(triangle[0])).normalize();}
+ return {point:hit?hit.point.clone():center,normal,surface:Boolean(hit)};
+}
+
 // Absolute timeline over a neutral idle sample: no generic punch/jump underneath a drinking or reading gesture.
 export function choreograph(world,progress){
  const e=world.active,f=world.fighters[e.actor],target=world.fighters[e.target],r=world.fx.userData.recipe;
@@ -467,7 +481,20 @@ export function choreograph(world,progress){
  case 'brian':prop.position.copy(lh).add(v([0,.30,0]));prop.scale.multiplyScalar(.70*ramp(t,.14,.34));secondary.position.copy(rh).add(v([0,.21,0]));break;
 
  }
- world.fx.userData.release=(stampFrame?stampFrame.paper:source).clone();world.fx.userData.destination=dest.clone();
+ world.fx.updateMatrixWorld(true);
+ // Socket coordinates belong to actual prop geometry, never to screen offsets.
+ let emitter=source.clone();
+ if(r.prop==='chalk')emitter=prop.children[0].localToWorld(new THREE.Vector3(0,-.325,0));
+ if(r.prop==='pen')emitter=prop.children[1].localToWorld(new THREE.Vector3(0,.065,0));
+ if(stampFrame)emitter=stampFrame.paper.clone().add(new THREE.Vector3(0,0,.0225*stampFrame.scale).applyQuaternion(stampFrame.q));
+ if(r.prop==='beer'&&t<launch)emitter=prop.getWorldPosition(new THREE.Vector3());
+ if(r.prop==='dance')emitter=f.root.getObjectByName('rightfoot').getWorldPosition(new THREE.Vector3());
+ world.fx.userData.release=emitter.clone();world.fx.userData.destination=dest.clone();
+ const cinematicHit=CINEMATIC_MOVES[e.ability.label]?.contact??hit;
+ const cinematicRelease=r.prop==='dance'?.46:releaseAt;
+ const path=q=>projectilePosition(world.releasePoint||emitter,dest,q,e.ability.duration*(cinematicHit-cinematicRelease)/1000,r.mode==='lob'?9.81:r.prop==='dance'?0:1.5);
+ const projectile=['storm','dance'].includes(r.prop)?path(THREE.MathUtils.clamp((t-cinematicRelease)/(cinematicHit-cinematicRelease),0,1)):r.prop==='grade'||r.prop==='beer'?prop.position.clone():secondary.position.clone();
+ world.anchors={t,releaseAt:cinematicRelease,impact:hit,emitter,origin:world.releasePoint||emitter,destination:dest,normal:world.contactNormal,projectile,path,localContact:stampFrame?secondary.localToWorld(new THREE.Vector3(0,0,.0225)):null,cloud:r.prop==='storm'?prop.position.clone():null,floor:dest.clone().setY(b.y)};
  world.fx.updateMatrixWorld(true);
  // Stationary solids do not billboard with the camera; only their graphic labels face the audience.
  for(const label of world.fx.userData.labels){if(label.parent.name==='contact print')continue;const q=label.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world.camera.quaternion);label.quaternion.copy(q);}
@@ -630,6 +657,7 @@ const other=v(world.fighters[1-i]);holder.rotation.y=Math.atan2(other.x-holder.p
    framePoints.push(...points);
   }
   if(this.fx?.visible&&!this.motion.matches){for(const part of Object.values(this.fx.userData.parts)){if(!part.visible)continue;const box=new THREE.Box3().setFromObject(part);if(box.isEmpty())continue;box.expandByScalar(.04);for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])framePoints.push(new THREE.Vector3(x,y,z));}}
+  if(this.cinematic?.group.visible&&!this.motion.matches)framePoints.push(...this.cinematic.framePoints);
   this.framingPoints=framePoints;
   for(const point of framePoints){
     const p=point.clone().applyMatrix4(inverse),depth=Math.max(.1,-p.z);
@@ -652,7 +680,12 @@ const other=v(world.fighters[1-i]);holder.rotation.y=Math.atan2(other.x-holder.p
   }
   this.goal=shot.position;this.goalLook=shot.look;this.canvas.dataset.camera=shot.phase;
   if(this.active.returnFrom&&t<this.active.ability.launch){const blend=ease(t/this.active.ability.launch);shot.position.lerp(this.active.returnFrom,1-blend);}
+  // Short forward punch, fitted again to protect both bodies and trajectories.
+  const contact=this.cinematic?.state?.contact,age=t-contact;
+  if(Number.isFinite(contact)&&age>=0&&age<.10){const punch=Math.sin(Math.PI*age/.10)*.16;shot.position.addScaledVector(shot.look.clone().sub(shot.position).normalize(),punch);}
   this.frame(shot.position,shot.look);
+  // One scene-only shake, never a second CSS/HUD layer; refit after displacement.
+  if(Number.isFinite(contact)&&age>0&&age<.09){const a=(1-age/.09)*.012;shot.position.x+=Math.sin(age*310)*a;shot.look.x+=Math.sin(age*310)*a;shot.position.y+=Math.sin(age*420)*a*.5;shot.look.y+=Math.sin(age*420)*a*.5;this.frame(shot.position,shot.look);}
  }
  idleCamera(now){
   if(!this.camera||!this.config)return;
@@ -709,13 +742,21 @@ const other=v(world.fighters[1-i]);holder.rotation.y=Math.atan2(other.x-holder.p
   const actor=this.fighters[event.actor];actor.mixer.stopAllAction();actor.current=null;actor.clip=null;actor.sampledPose=null;this.play(event.actor,'idle');actor.current.time=0;actor.mixer.update(0);actor.motionRig=captureMotionRig(actor);actor.hiddenProps=[];for(const o of isolateHeldAccessories(actor)){actor.hiddenProps.push([o,o.visible]);o.visible=false;}actor.root.traverse(o=>{if(o.isMesh&&['warm note paper','annotation blue','red marking ink'].includes(o.material?.name)){actor.hiddenProps.push([o,o.visible]);o.visible=false;}});
   this.badge.textContent=event.ability.label;this.canvas.dataset.action=event.id;this.canvas.dataset.worldMove=event.move;this.canvas.dataset.actor=event.actor;
   this.fx=createMoveProps(event.ability.label,event.ability.color);if(this.fx.userData.recipe.gesture==='undress')prepareGarment(actor);if(this.fx.userData.recipe.prop==='hood')prepareHood(actor);this.scene.add(this.fx);this.fx.visible=false;this.propRotation=this.camera.quaternion.clone();this.releasePoint=null;this.contactPoint=null;const receiver=this.fighters[event.target];this.contactTop=receiver.envelope?.max.y??new THREE.Box3().setFromObject(receiver.holder,true).max.y;
-  choreograph(this,this.fx.userData.recipe.mode==='melee'?.46:event.ability.launch);this.releasePoint=this.fx.userData.release.clone();this.contactPoint=this.fx.userData.destination.clone();
+  choreograph(this,this.fx.userData.recipe.mode==='melee'?.46:event.ability.launch);this.releasePoint=this.fx.userData.release.clone();
+  const contact=event.actor===event.target?{point:this.fx.userData.destination.clone(),normal:new THREE.Vector3(0,1,0),surface:false}:receiverContact(receiver,this.releasePoint);this.contactPoint=contact.point;this.contactNormal=contact.normal;this.contactSurface=contact.surface;
+  if(CINEMATIC_MOVES[event.ability.label]){this.cinematic=new CinematicCombat(event.ability.label,this.fx);this.scene.add(this.cinematic.group);}
   this.animate(now);
  }
  // Sample the existing semantic pose once if RAF crosses it, even across the end.
  // Never move startedAt: the next frame resumes the original absolute timeline.
  presentationTime(now){
-  const e=this.active;if(!e||this.motion.matches||e.markerSampled)return now;
+  const e=this.active;if(!e||this.motion.matches)return now;
+  if(e.markerSampled){
+   // Stamps have an audible local press, then a separate visible recipient contact.
+   const phase=this.cinematic?.recipe.contact??e.ability.impact,contact=e.startedAt+phase*e.ability.duration;
+   if(this.cinematic&&!e.receiverSampled&&phase!==e.markerPhase&&now>=contact){e.receiverSampled=true;e.receiverTime=contact;e.receiverPhase=phase;return contact;}
+   return now;
+  }
   const phase=actionSoundTiming(e.move,e.characterId+':'+e.move).phase,marker=e.startedAt+phase*e.ability.duration;
   if(now<marker)return now;
   e.markerSampled=true;e.markerTime=marker;e.markerPhase=phase;return marker;
@@ -754,9 +795,10 @@ const other=v(world.fighters[1-i]);holder.rotation.y=Math.atan2(other.x-holder.p
    }
    return;
   }
-  const t=now===e.markerTime?e.markerPhase:THREE.MathUtils.clamp((now-e.startedAt)/e.ability.duration,0,1),target=this.fighters[e.target];
+  const t=now===e.markerTime?e.markerPhase:now===e.receiverTime?e.receiverPhase:THREE.MathUtils.clamp((now-e.startedAt)/e.ability.duration,0,1),target=this.fighters[e.target];
   this.choreography=choreograph(this,t);
-  if(t>=e.ability.impact&&!e.hit){e.hit=true;if(e.actor!==e.target){this.play(e.target,e.defeated?'defeat':'hit');if(e.defeated)target.current?.setDuration(e.ability.duration*(1-e.ability.impact)/1000);if(this.motion.matches)target.mixer.update(e.defeated?1.5:.35);}}
+  this.cinematic?.update(this.anchors,this.motion.matches);
+  if(t>=(this.cinematic?.recipe.contact??e.ability.impact)&&!e.hit){e.hit=true;if(e.actor!==e.target){this.play(e.target,e.defeated?'defeat':'hit');if(e.defeated)target.current?.setDuration(e.ability.duration*(1-e.ability.impact)/1000);if(this.motion.matches)target.mixer.update(e.defeated?1.5:.35);}}
   this.direct(t);
   if(t>=1){
    if(e.defeated){
@@ -767,7 +809,7 @@ const other=v(world.fighters[1-i]);holder.rotation.y=Math.atan2(other.x-holder.p
     restoreFighter(winner);e.koStartedAt=now;
     this.badge.textContent='K.O.!';this.badge.classList.add('ko-slam');this.onKOStart?.(e);this.container.dataset.koPhase='stagger';
     if(this.motion.matches){this.poseFallen(target,1);tintDefeated(target,1);}
-    this.fx.visible=false;this.choreography=null;this.overview(true);return;
+    this.fx.visible=false;if(this.cinematic)this.cinematic.group.visible=false;this.choreography=null;this.overview(true);return;
    }
    this.finish();this.onComplete?.(e);
   }
@@ -861,9 +903,139 @@ const other=v(world.fighters[1-i]);holder.rotation.y=Math.atan2(other.x-holder.p
   const e=this.active;if(!e?.koStartedAt)return false;
   const loser=this.fighters[e.target];if(loser){this.poseFallen(loser,1);tintDefeated(loser,1);}this.finish(true);this.onComplete?.(e);return true;
  }
- finish(preserveKO=false){for(const f of Object.values(this.fighters)){if(preserveKO&&f===this.fighters[this.active?.target]){for(const [mesh,visible] of f.hiddenProps||[])mesh.visible=visible;f.hiddenProps=null;continue;}restoreHood(f);restoreGarment(f);for(const [mesh,visible]of f.hiddenProps||[])mesh.visible=visible;f.hiddenProps=null;restoreFighter(f);for(const {mesh,original} of f.koProps||[]){mesh.geometry.dispose();mesh.geometry=original;}f.koProps=null;f.sampledPose=null;f.koPose=null;f.koFloorLift=0;f.koLockedFloorLift=0;f.koBodyDrop=0;f.koHeadAdjustment=0;f.koCalibrated=false;f.koGroundChecks=0;if(f.koMaterials)tintDefeated(f,0);if(f.clip!=='defeat'){f.mixer.stopAllAction();f.current=null;f.clip=null;f.mixer.update(0);} }if(this.winDust){this.scene?.remove(this.winDust);release(this.winDust);this.winDust=null;}for(const f of Object.values(this.fighters)){f.winDirection=null;f.celebrationFrames=null;f.reducedCelebrationBox=null;}this.choreography=null;this.releasePoint=null;this.contactPoint=null;this.contactTop=null;this.propRotation=null;clearTimeout(this.fallbackTimer);clearTimeout(this.fallbackCueTimer);if(this.fallbackRaf)cancelAnimationFrame(this.fallbackRaf);this.fallbackRaf=null;this.fallbackLabel?.remove();this.fallbackLabel=null;this.badge?.classList?.remove('ko-slam','win-siuuu');if(this.container?.dataset){delete this.container.dataset.koPhase;delete this.container.dataset.koLoser;delete this.container.dataset.winPhase;}this.selection=null;if(this.fx){this.scene?.remove(this.fx);release(this.fx);this.fx=null;}this.active=null;for(const [team,f]of Object.entries(this.fighters))if(f.clip!=='defeat'){this.play(team,'idle');f.mixer.update(0);}if(this.badge)this.badge.textContent='';if(this.canvas){this.canvas.dataset.camera='overview';delete this.canvas.dataset.action;}this.overview(true);if(this.renderer)this.renderer.shadowMap.needsUpdate=true;}
+ finish(preserveKO=false){this.cinematic?.dispose();this.cinematic=null;this.anchors=null;this.contactNormal=null;this.contactSurface=null;for(const f of Object.values(this.fighters)){if(preserveKO&&f===this.fighters[this.active?.target]){for(const [mesh,visible] of f.hiddenProps||[])mesh.visible=visible;f.hiddenProps=null;continue;}restoreHood(f);restoreGarment(f);for(const [mesh,visible]of f.hiddenProps||[])mesh.visible=visible;f.hiddenProps=null;restoreFighter(f);for(const {mesh,original} of f.koProps||[]){mesh.geometry.dispose();mesh.geometry=original;}f.koProps=null;f.sampledPose=null;f.koPose=null;f.koFloorLift=0;f.koLockedFloorLift=0;f.koBodyDrop=0;f.koHeadAdjustment=0;f.koCalibrated=false;f.koGroundChecks=0;if(f.koMaterials)tintDefeated(f,0);if(f.clip!=='defeat'){f.mixer.stopAllAction();f.current=null;f.clip=null;f.mixer.update(0);} }if(this.winDust){this.scene?.remove(this.winDust);release(this.winDust);this.winDust=null;}for(const f of Object.values(this.fighters)){f.winDirection=null;f.celebrationFrames=null;f.reducedCelebrationBox=null;}this.choreography=null;this.releasePoint=null;this.contactPoint=null;this.contactTop=null;this.propRotation=null;clearTimeout(this.fallbackTimer);clearTimeout(this.fallbackCueTimer);if(this.fallbackRaf)cancelAnimationFrame(this.fallbackRaf);this.fallbackRaf=null;this.fallbackLabel?.remove();this.fallbackLabel=null;this.badge?.classList?.remove('ko-slam','win-siuuu');if(this.container?.dataset){delete this.container.dataset.koPhase;delete this.container.dataset.koLoser;delete this.container.dataset.winPhase;}this.selection=null;if(this.fx){this.scene?.remove(this.fx);release(this.fx);this.fx=null;}this.active=null;for(const [team,f]of Object.entries(this.fighters))if(f.clip!=='defeat'){this.play(team,'idle');f.mixer.update(0);}if(this.badge)this.badge.textContent='';if(this.canvas){this.canvas.dataset.camera='overview';delete this.canvas.dataset.action;}this.overview(true);if(this.renderer)this.renderer.shadowMap.needsUpdate=true;}
  cancel(preserveTail=false){this.onCancel?.({preserveTail});this.events.reset();this.finish();for(const [t,f] of Object.entries(this.fighters))this.play(t,this.state?.teams[t].hp===0?'defeat':'idle');}
  disconnect(){this.cancel();if(this.state)this.events.consume(this.state);}
  clear(preserveTail=false){this.fallback=false;this.generation++;cancelAnimationFrame(this.raf);this.cancel(preserveTail);this.observer?.disconnect();for(const f of Object.values(this.fighters)){f.mixer.stopAllAction();f.mixer.uncacheRoot(f.root);}release(this.scene);this.renderer?.dispose();this.renderer?.forceContextLoss();this.canvas?.remove();this.badge?.remove();if(this.container)delete this.container.dataset.worldStatus;this.renderer=null;this.scene=null;this.fighters={};this.scope=null;this.camera=null;}
  dispose(){this.clear();this.motion.removeEventListener('change',this.onMotion);document.removeEventListener('visibilitychange',this.onHide);window.removeEventListener('pagehide',this.onPage);}
+}
+
+
+// Presentation recipes only. Existing semantic props and audio remain the source of identity.
+export const CINEMATIC_MOVES = Object.freeze({
+ 'Golden Chalk': {color:0xffd766,accent:0xffffff,shape:'script',smoke:.24},
+ 'Full Marks': {color:0xffbd32,accent:0xfff7cf,shape:'seal',smoke:.36},
+ 'Copy / Paste': {color:0x72e6ff,accent:0xffffff,shape:'sheets',smoke:.18},
+ 'AI Slop': {color:0xb783ff,accent:0x80ffd1,shape:'tangle',smoke:.46},
+ 'Formula': {color:0x76ffb5,accent:0xe2fff2,shape:'lattice',smoke:.16},
+ 'A+': {color:0xffce50,accent:0xffffff,shape:'star',smoke:.28},
+ 'Bad Luck': {color:0x9b91ff,accent:0xdde9ff,shape:'lightning',smoke:.65},
+ 'Skip Maths A Lecture': {color:0x8ad1ef,accent:0xfff4d6,shape:'escape',smoke:.38},
+ 'Dance Off': {color:0xff63ce,accent:0x70edff,shape:'beat',smoke:.22,contact:.58},
+ 'Throw a Beer': {color:0xffb82e,accent:0xfff0bd,shape:'splash',smoke:.42},
+ 'Red Pen': {color:0xff454e,accent:0xffd8bb,shape:'slash',smoke:.25},
+ 'Failed': {color:0xff334d,accent:0xffbb84,shape:'verdict',smoke:.48}
+});
+export const CINEMATIC_BUDGET = Object.freeze({sparks:72,smoke:16,trailSegments:28,arcSegments:24,lights:1,drawCalls:9});
+const clamp=THREE.MathUtils.clamp;
+const smooth=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
+export function cinematicPhase(recipe,t,release,impact=.59){
+ const contact=recipe.contact??impact,age=(t-contact)*2.2;
+ return {contact,age,charge:smooth(.035,release,t)*(1-smooth(release,release+.035,t)),
+  travel:clamp((t-release)/(contact-release),0,1),
+  burst:t>=contact?Math.exp(-Math.max(0,age)*7)*(1-smooth(.82,1,t)):0,
+  aftermath:t>=contact?(1-Math.exp(-age*12))*Math.exp(-age*3)*(1-smooth(.89,1,t)):0};
+}
+function smokeTexture(){
+ const n=32,data=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const dx=(x+0.5)/n*2-1,dy=(y+0.5)/n*2-1,r=Math.hypot(dx,dy),i=(y*n+x)*4;
+  data[i]=data[i+1]=data[i+2]=255;
+  data[i+3]=Math.round(170*Math.max(0,1-r)**2*(.78+.22*Math.sin(x*.83+y*.71)));
+ }
+ const texture=new THREE.DataTexture(data,n,n);texture.needsUpdate=true;return texture;
+}
+function buffer(count){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(count*3),3).setUsage(THREE.DynamicDrawUsage));return g;}
+function point(g,i,p){g.attributes.position.setXYZ(i,p.x,p.y,p.z);}
+const vector=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+
+// One action owns every resource; bounded analytic particles never accumulate between actions.
+export class CinematicCombat {
+ constructor(label,props){
+  this.emissive=new Map();props?.traverse(o=>{for(const m of o.material?(Array.isArray(o.material)?o.material:[o.material]):[])if(m.emissive&&!this.emissive.has(m))this.emissive.set(m,m.emissiveIntensity);});
+  this.recipe=CINEMATIC_MOVES[label];if(!this.recipe)throw Error('Not an offensive cinematic: '+label);
+  const r=this.recipe;this.group=new THREE.Group();this.group.name=label+' / cinematic';this.group.visible=false;
+  const basic=(color,opacity=1)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  this.sparks=new THREE.Points(buffer(CINEMATIC_BUDGET.sparks),new THREE.PointsMaterial({color:r.accent,size:r.shape==='sheets'?.055:.038,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  this.smoke=new THREE.Points(buffer(CINEMATIC_BUDGET.smoke),new THREE.PointsMaterial({color:r.color,map:smokeTexture(),size:.45,transparent:true,opacity:0,depthWrite:false}));
+  this.trail=new THREE.Mesh(buffer(CINEMATIC_BUDGET.trailSegments*6),basic(r.color));
+  this.arcs=new THREE.LineSegments(buffer(CINEMATIC_BUDGET.arcSegments*2),new THREE.LineBasicMaterial({color:r.accent,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  this.flash=new THREE.Mesh(new THREE.SphereGeometry(.12,12,8),basic(r.accent));
+  this.halo=new THREE.Mesh(new THREE.SphereGeometry(.18,12,8),basic(r.color,.2));
+  this.rings=[0,1].map(()=>new THREE.Mesh(new THREE.TorusGeometry(1,.018,5,40),basic(r.color)));
+  this.light=new THREE.PointLight(r.color,0,4.5,2);this.light.castShadow=false;
+  this.group.add(this.sparks,this.smoke,this.trail,this.arcs,this.flash,this.halo,...this.rings,this.light);
+  for(const o of [this.sparks,this.smoke,this.trail,this.arcs])o.frustumCulled=false;
+  this.bounds=new THREE.Box3();this.framePoints=[];
+ }
+ update({t,releaseAt,impact,emitter,origin,destination,projectile,path,localContact,cloud,floor,normal},reduced=false){
+  const r=this.recipe,p=cinematicPhase(r,t,releaseAt,impact),contact=p.contact;
+  this.state=p;this.group.visible=t>.025&&t<1;
+  if(!this.group.visible)return;
+  // Reduced motion is a stationary, low-luminance contact tableau: no flashes, light or shake.
+  const charge=reduced?0:p.charge,burst=reduced?0:p.burst,after=reduced?0:p.aftermath;
+  for(const [material,base]of this.emissive)material.emissiveIntensity=base+charge*.75;
+  const center=t<releaseAt?emitter:t<contact?projectile:destination;
+  this.light.position.copy(center);this.light.intensity=reduced?0:charge*1.1+burst*4.5;this.light.visible=this.light.intensity>.01;
+  this.flash.position.copy(t<releaseAt?emitter:destination);this.flash.scale.setScalar(charge*.7+burst*2.5);this.flash.material.opacity=charge*.36+burst*.80;this.flash.visible=!reduced&&(charge+burst)>.005;
+  this.halo.position.copy(center);this.halo.scale.setScalar(reduced?.6:charge*.9+burst*2+after*2.2);this.halo.material.opacity=reduced?.16:charge*.14+burst*.22+after*.10;
+  // A stamp's audible local press is separate from its later receiver impact.
+  if(localContact&&t>=.385&&t<.46&&!reduced){const press=Math.exp(-(t-.385)*70);this.flash.position.copy(localContact);this.flash.visible=true;this.flash.scale.setScalar(.7*press);this.flash.material.opacity=.65*press;this.light.position.copy(localContact);this.light.intensity=press*2;}
+  const axis=destination.clone().sub(origin).normalize(),up=vector(0,1,0),side=vector().crossVectors(axis,up).normalize();
+  for(let i=0;i<CINEMATIC_BUDGET.sparks;i++){
+   const a=i*2.399963,seed=(i%11)/11,rad=.13+seed*.25;
+   let pos;
+   if(t<releaseAt){const pull=1-charge*.65;pos=emitter.clone().addScaledVector(side,Math.cos(a+t*7)*rad*pull).addScaledVector(up,Math.sin(a+t*7)*rad*pull).addScaledVector(axis,(seed-.5)*.30*pull);}
+   else if(t<contact){const u=Math.max(0,p.travel-(i%12)*.012);pos=path(u).addScaledVector(side,Math.cos(a)*.045).addScaledVector(up,Math.sin(a)*.045);}
+   else {const age=Math.min(.32,Math.max(0,p.age)),speed=.55+seed*1.8;pos=destination.clone().addScaledVector(side,Math.cos(a)*age*speed).addScaledVector(up,Math.sin(a)*age*speed+.35*age-1.3*age*age).addScaledVector(axis,(seed*.9-.2)*age);pos.y=Math.max(floor.y+.025,pos.y);}
+   point(this.sparks.geometry,i,pos);
+  }
+  this.sparks.geometry.attributes.position.needsUpdate=true;this.sparks.visible=!reduced;this.sparks.material.opacity=t<releaseAt?charge*.8:t<contact?.7:Math.max(0,1-p.age/1.0)*.9;
+  for(let i=0;i<CINEMATIC_BUDGET.smoke;i++){
+   const age=Math.max(0,p.age),a=i*2.399963;
+   const pos=destination.clone().addScaledVector(side,Math.cos(a)*(.06+age*.35)).addScaledVector(axis,Math.sin(a)*(.06+age*.28));pos.y+=age*(.18+i%3*.09);point(this.smoke.geometry,i,pos);
+  }
+  this.smoke.geometry.attributes.position.needsUpdate=true;this.smoke.visible=!reduced&&t>=contact;this.smoke.material.opacity=after*r.smoke;this.smoke.material.size=.28+Math.max(0,p.age)*.5;
+  // Ribbon samples the frozen production trajectory, not a second decorative flight.
+  const n=CINEMATIC_BUDGET.trailSegments,tail=r.shape==='escape'?.10:.28;
+  for(let i=0;i<n;i++){
+   const u0=clamp(p.travel-tail+tail*i/n,0,1),u1=clamp(p.travel-tail+tail*(i+1)/n,0,1);
+   const a=path(u0),b=path(u1),width=(.012+.055*(i+1)/n)*(r.shape==='slash'?1.5:1),edge=side.clone().multiplyScalar(width);
+   const verts=[a.clone().sub(edge),a.clone().add(edge),b.clone().add(edge),a.clone().sub(edge),b.clone().add(edge),b.clone().sub(edge)];verts.forEach((v,j)=>point(this.trail.geometry,i*6+j,v));
+  }
+  this.trail.geometry.attributes.position.needsUpdate=true;this.trail.visible=!reduced&&t>=releaseAt&&t<contact+.07;this.trail.material.opacity=t<contact?.65:.65*(1-smooth(contact,contact+.07,t));
+  // Character-specific line grammar: angular maths, tangled AI, lightning, ink slashes or beat rays.
+  const arcStart=r.shape==='lightning'&&t>=contact&&cloud?cloud:center;
+  for(let i=0;i<CINEMATIC_BUDGET.arcSegments;i++){
+   const u=i/CINEMATIC_BUDGET.arcSegments,next=(i+1)/CINEMATIC_BUDGET.arcSegments;
+   const at=q=>{
+    if(r.shape==='lightning'&&t>=contact)return arcStart.clone().lerp(destination,q).addScaledVector(side,Math.sin(q*53+Math.floor(t*70))*.075*Math.sin(Math.PI*q));
+    const angle=q*Math.PI*2,extent=t<releaseAt?.18+charge*.13:.12+Math.max(0,p.age)*1.2;
+    if(r.shape==='slash'||r.shape==='script')return center.clone().addScaledVector(side,(q-.5)*extent*2).addScaledVector(up,Math.sin(q*4)*extent);
+    if(r.shape==='sheets'||r.shape==='seal'){const edge=q*4,k=Math.min(3,Math.floor(edge)),u=edge-k,corners=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]];return center.clone().addScaledVector(side,THREE.MathUtils.lerp(corners[k][0],corners[k+1][0],u)*extent).addScaledVector(up,THREE.MathUtils.lerp(corners[k][1],corners[k+1][1],u)*extent*(r.shape==='sheets'?1.25:1));}
+    if(r.shape==='lattice'){const lane=i%3-1;return center.clone().addScaledVector(side,(q-.5)*extent*2).addScaledVector(up,lane*extent*.6);}
+    if(r.shape==='escape')return center.clone().addScaledVector(side,(q-.5)*extent*2).addScaledVector(axis,-q*.3).addScaledVector(up,(i%2?.06:-.06));
+    if(r.shape==='tangle')return center.clone().addScaledVector(side,Math.sin(angle*3+t*14)*extent).addScaledVector(up,Math.cos(angle*2+t*11)*extent);
+    const radius=extent*((r.shape==='star'||r.shape==='verdict')?(i%2?.5:1):1);
+    return center.clone().addScaledVector(side,Math.cos(angle)*radius).addScaledVector(up,Math.sin(angle)*radius);
+   };point(this.arcs.geometry,i*2,at(u));point(this.arcs.geometry,i*2+1,at(next));
+  }
+  this.arcs.geometry.attributes.position.needsUpdate=true;this.arcs.visible=!reduced&&(charge>.03||burst>.03);this.arcs.material.opacity=charge*.55+burst*.8;
+  for(const [i,ring]of this.rings.entries()){
+   ring.position.copy(reduced?destination:t<releaseAt?emitter:destination);ring.quaternion.setFromUnitVectors(vector(0,0,1),t<releaseAt?axis:normal||axis);
+   if(r.shape==='beat'||r.shape==='splash'){ring.position.y=floor.y+.035+i*.012;ring.quaternion.setFromUnitVectors(vector(0,0,1),up);}
+   const scale=reduced?.19+i*.07:t<releaseAt?.12+charge*.13+i*.045:Math.min(.9,.10+Math.max(0,p.age)*(i?1.3:1.9));
+   ring.scale.setScalar(scale);ring.material.opacity=reduced?.18:t<releaseAt?charge*.35:(burst*.65+after*.3)*(i?.7:1);ring.visible=reduced||ring.material.opacity>.01;
+  }
+  // The fitted director includes the bounded visual envelope; lights have no geometry.
+  this.bounds.makeEmpty();for(const pnt of [emitter,projectile,destination])this.bounds.expandByPoint(pnt);
+  this.bounds.expandByScalar(reduced?.26:t<contact?.35:Math.min(.95,.18+Math.max(0,p.age)*1.5));
+  this.framePoints.length=0;for(const x of [this.bounds.min.x,this.bounds.max.x])for(const y of [Math.max(floor.y,this.bounds.min.y),this.bounds.max.y])for(const z of [this.bounds.min.z,this.bounds.max.z])this.framePoints.push(vector(x,y,z));
+ }
+ dispose(){
+  for(const [material,base]of this.emissive)material.emissiveIntensity=base;this.emissive.clear();
+  this.group.removeFromParent();const geometries=new Set(),materials=new Set(),textures=new Set();
+  this.group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of o.material?(Array.isArray(o.material)?o.material:[o.material]):[]){materials.add(m);if(m.map)textures.add(m.map);}});
+  for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();this.light.dispose();this.group.clear();this.framePoints.length=0;
+ }
 }
