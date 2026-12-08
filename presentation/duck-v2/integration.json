@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "strategy": "strict-whole-file-hashes-minimal-line-patches",
+  "files": [
+    {
+      "path": "index.html",
+      "beforeHash": "dc4b7c89de955bfbb275dcdc24ac79e05d8312b1657bf8c72f0bae4ecc1da51b",
+      "afterHash": "af84f2b51fe2dfb180a31a2cee5ab965912e77370ed1470382d01a8b90da7cb8",
+      "changes": [
+        {
+          "beforeLine": 14,
+          "afterLine": 14,
+          "before": [],
+          "after": [
+            "  <link rel=\"stylesheet\" href=\"/hub-assets/yellow-duck.css\">"
+          ]
+        },
+        {
+          "beforeLine": 114,
+          "afterLine": 115,
+          "before": [],
+          "after": [
+            "  <script src=\"/hub-assets/yellow-duck.js\" defer></script>"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "server.mjs",
+      "beforeHash": "999cb7a9abebd665d4a34608c066425274e87a21a33c68d52c990d76daea14a5",
+      "afterHash": "9b6a076a2b9182e8340fb1dc00aca0e3b7a86f761d65804402c35cadc5e0d931",
+      "changes": [
+        {
+          "beforeLine": 34,
+          "afterLine": 34,
+          "before": [],
+          "after": [
+            "  ['/hub-assets/yellow-duck.css', { file: join(root, 'hub-assets', 'yellow-duck.css'), type: 'text/css; charset=utf-8' }],",
+            "  ['/hub-assets/yellow-duck.js', { file: join(root, 'hub-assets', 'yellow-duck.js'), type: 'text/javascript; charset=utf-8' }],"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "server.test.mjs",
+      "beforeHash": "a13ac6b0524ff953aba9244510345ab0874fcace881ffcd680f8f30377f5b4d6",
+      "afterHash": "f453d5063f54a1c4da84100a2003c362fcf07114df52ada042fe35ba009b897d",
+      "changes": [
+        {
+          "beforeLine": 49,
+          "afterLine": 49,
+          "before": [
+            "  assert.doesNotMatch(body, /<script(?! src=\"\\/hub-assets\\/hub.js\")|github-metrics -->|GitHub repository<\\/strong>/);",
+            "  assert.equal((body.match(/<script/g) ?? []).length, 1);"
+          ],
+          "after": [
+            "  assert.doesNotMatch(body, /<script(?! src=\"\\/hub-assets\\/(?:hub|yellow-duck).js\")|github-metrics -->|GitHub repository<\\/strong>/);",
+            "  assert.equal((body.match(/<script/g) ?? []).length, 2);",
+            "  assert.match(body, /<script src=\"\\/hub-assets\\/yellow-duck.js\" defer><\\/script>/);"
+          ]
+        },
+        {
+          "beforeLine": 113,
+          "afterLine": 114,
+          "before": [],
+          "after": [
+            "test('duck assets are exact-allowlisted with correct MIME and HEAD behavior', async () => {",
+            "  for (const [file, type] of [['yellow-duck.css', 'text/css; charset=utf-8'], ['yellow-duck.js', 'text/javascript; charset=utf-8']]) {",
+            "    const path = '/hub-assets/' + file;",
+            "    const result = await get(path);",
+            "    assert.equal(result.status, 200);",
+            "    assert.equal(result.headers['content-type'], type);",
+            "    assert.deepEqual(result.bytes, await readFile(new URL('./hub-assets/' + file, import.meta.url)));",
+            "    assert.equal((await get(path, 'HEAD')).body, '');",
+            "    assert.equal((await get(path + '?x=1')).status, 404);",
+            "  }",
+            "});",
+            ""
+          ]
+        }
+      ]
+    },
+    {
+      "path": "README.md",
+      "beforeHash": "09c2e62d64b0b584a3d4d1dae9aaca8b365c02fcc4f1b0a5642d8974c59f0c18",
+      "afterHash": "0dfbf4c462e919e118cdbe249a4888bf3c145ac46fd5eb60dda5b9aeb55e0684",
+      "changes": [
+        {
+          "beforeLine": 75,
+          "afterLine": 75,
+          "before": [],
+          "after": [
+            "",
+            "## Homepage yellow rubber duck (8 December 2026)",
+            "",
+            "The isolated mascot lives in hub-assets/yellow-duck.css and hub-assets/yellow-duck.js. Its original transparent yellow rubber-duck artwork has a rounded yellow body, orange bill and alternating orange feet. No image service or new dependency is used. Only the duck itself is a button; the previous pause/play control and Escape dismissal were removed at the user's request.",
+            "",
+            "The duck runs at 76px/s, reverses at the viewport edges, and makes a repeating sequence of varied-height ballistic hops. Pointer hover, focus, click and Escape never stop it. Click, tap, Enter or Space shows “I'm fixing bugs!” for 2.6 seconds and increases travel to 190px/s for four seconds, with faster/higher hops. Repeated activation refreshes, never stacks. The 92×100px desktop duck becomes 74×80px on mobile. Its small hit target is interactive; the surrounding overlay and bubble are click-through. No global page layout or navigation is changed.",
+            "",
+            "Reduced-motion preferences intentionally keep it static with speech feedback. Hidden tabs suspend work, and the QR dialog/fullscreen suppresses it until closing. Jump height is bounded by viewport height; horizontal movement and the speech bubble are clamped. Existing strict CSP, exact asset allowlist and no-JavaScript navigation remain. Run node --test *.test.mjs. There is no audio, tracking, timer service or remote runtime asset.",
+            ""
+          ]
+        }
+      ]
+    }
+  ],
+  "added": [
+    {
+      "path": "hub-assets/yellow-duck.css",
+      "sha256": "850e60928ccbb29a3101b1cc3d80add8c4e8a58a1ddb085de572d63a9de35318"
+    },
+    {
+      "path": "hub-assets/yellow-duck.js",
+      "sha256": "fbe56f4d248b17fe3e63c1b6fe71cef1f150830721bf8cd1d2d731b341190eaa"
+    },
+    {
+      "path": "yellow-duck.test.mjs",
+      "sha256": "e81d5949ade805c0ff7300fe9f7dd34d6a9fb7633b9996bf501a47d243f07391"
+    }
+  ]
+}

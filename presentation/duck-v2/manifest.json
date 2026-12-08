@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "algorithm": "sha256",
+  "files": {
+    "apply.mjs": "85c2d048acd8f79e6cf5bf467fa51fc62f0c4d46cc7dbb54321e3755d3a982d4",
+    "capture.mjs": "da55abbf2d54568262e84187bede6a503e965e59f147378003aac6ca0bb2916d",
+    "integration.json": "0a392a36ff474e54abf94357c7cf77115d039527d6476df15bab64485b89eeb9",
+    "lib.mjs": "7da289bfc31cdfbb5649ae3999d098b240a1cf64a5f544caa922acb0bbe546af",
+    "payload/hub-assets/yellow-duck.css": "850e60928ccbb29a3101b1cc3d80add8c4e8a58a1ddb085de572d63a9de35318",
+    "payload/hub-assets/yellow-duck.js": "fbe56f4d248b17fe3e63c1b6fe71cef1f150830721bf8cd1d2d731b341190eaa",
+    "payload/yellow-duck.test.mjs": "e81d5949ade805c0ff7300fe9f7dd34d6a9fb7633b9996bf501a47d243f07391",
+    "README.md": "8c3ceb911b1115412be44c2bd218ab7865e8d02946042bc8e87361c31021052b",
+    "test.mjs": "d743f4765597a3d5251c73d51601088384252294e6f1c2e35fe8b88c4c664546"
+  }
+}
