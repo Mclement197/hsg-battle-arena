@@ -1,4 +1,5 @@
 import { BUCKETS, count, numeric, inRange, fail } from './telemetry.mjs';
+import { publicCostEstimate } from './public-details.mjs';
 import { publicInstallationSkills, unavailableInstallationSkills } from './installation-skills.mjs';
 
 // Fixed public identifiers; never publish Gateway profile names, labels or model aliases.
@@ -27,7 +28,8 @@ export function installationDetails(report, snapshot, now) {
   if (report?.startDate !== range.start || report?.endDate !== range.end || !a ||
       !Number.isFinite(report.updatedAt) || report.updatedAt < 0 || report.updatedAt > now.getTime() || now.getTime() - report.updatedAt > MAX_AGE ||
       !statuses.includes(cache?.status) || !Number.isFinite(cache.refreshedAt) || cache.refreshedAt < 0 || cache.refreshedAt > now.getTime() ||
-      now.getTime() - cache.refreshedAt > MAX_AGE || cache.status !== 'fresh' && !(count(cache.cachedFiles) > 0)) fail('INVALID_INSTALLATION_DETAILS');
+      cache.status !== 'fresh' && !(count(cache.cachedFiles) > 0)) fail('INVALID_INSTALLATION_DETAILS');
+  // refreshedAt is the last rollup change, not the age of this successfully read report.
   const meta = { status: cache.status === 'fresh' ? 'available' : 'partial', reason: 'retained_instance_usage', source: SOURCE,
     sampledAt: now.toISOString(), reportUpdatedAt: instant(report.updatedAt), refreshedAt: instant(cache.refreshedAt), cacheStatus: cache.status };
   const result = unavailableInstallationDetails();
@@ -38,7 +40,8 @@ export function installationDetails(report, snapshot, now) {
     const split = BUCKETS.filter(k => k !== 'totalTokens');
     const known = split.every(k => count(t[k]) !== null) && split.reduce((n, k) => n + t[k], 0) === t.totalTokens;
     return { ...Object.fromEntries(BUCKETS.map(k => [k, k === 'totalTokens' || known ? t[k] : null])),
-      costUsd: t.missingCostEntries === 0 ? t.totalCost : null };
+      costUsd: t.missingCostEntries === 0 ? t.totalCost : null,
+      knownCostUsd: t.totalCost, missingCostEntries: t.missingCostEntries };
   }
   function array(v) { if (!Array.isArray(v) || v.length > 3000) fail('INVALID_DETAIL_ROWS'); return v; }
   function unique(rows, key) { if (new Set(rows.map(key)).size !== rows.length) fail('DUPLICATE_DETAIL_ROWS'); }
@@ -59,15 +62,15 @@ export function installationDetails(report, snapshot, now) {
       day(r.date);
       if (count(r.tokens) === null || count(r.count) === null || numeric(r.cost) === null) fail('INVALID_DETAIL_DAILY');
       return { date: r.date, provider: r.provider, model: r.model, totalTokens: r.tokens,
-        // Daily model rows omit missingCostEntries: known range pricing is the only safe proof.
-        costUsd: modelKeys.get(r.provider + '/' + r.model).costUsd === null ? null : r.cost, recordedUsageMessages: r.count };
+        // Upstream has no daily gap count; strict cost completeness remains range-level.
+        knownCostUsd: r.cost, costUsd: modelKeys.get(r.provider + '/' + r.model).costUsd === null ? null : r.cost, recordedUsageMessages: r.count };
     });
     unique(rows, r => r.provider + '/' + r.model); unique(daily, r => r.date + '/' + r.provider + '/' + r.model);
     for (const r of rows) {
       const days = daily.filter(d => d.provider === r.provider && d.model === r.model);
       if (days.reduce((n, d) => n + d.totalTokens, 0) !== r.totalTokens ||
           days.reduce((n, d) => n + d.recordedUsageMessages, 0) !== r.recordedUsageMessages ||
-          r.costUsd !== null && Math.abs(days.reduce((n, d) => n + d.costUsd, 0) - r.costUsd) > 1e-8 * Math.max(1, r.costUsd)) fail('DETAIL_DAILY_MISMATCH');
+          Math.abs(days.reduce((n, d) => n + d.knownCostUsd, 0) - r.knownCostUsd) > 1e-8 * Math.max(1, r.knownCostUsd)) fail('DETAIL_DAILY_MISMATCH');
     }
     result.models = dimension(rows, daily);
   } catch { /* Invalid model attribution does not erase valid agent accounting. */ }
@@ -123,7 +126,7 @@ export function publicInstallationDetails(value, snapshot) {
     const observed = Math.max(authorityObserved, sampled);
     if (!Number.isFinite(authorityObserved) || sampled < 0 || sampled > authorityObserved + OBSERVATION_SKEW_MS ||
         report < 0 || refreshed < 0 || report > sampled || refreshed > sampled ||
-        observed - report > MAX_AGE || observed - refreshed > MAX_AGE) throw new Error('Stale detail metadata');
+        observed - report > MAX_AGE) throw new Error('Stale detail metadata');
     return Object.fromEntries(['status', 'reason', 'source', 'sampledAt', 'reportUpdatedAt', 'refreshedAt', 'cacheStatus'].map(k => [k, v[k]]));
   }
   const metric = r => {
@@ -135,7 +138,7 @@ export function publicInstallationDetails(value, snapshot) {
     if (!split.every(k => value[k] !== null) || split.reduce((n, k) => n + value[k], 0) !== value.totalTokens) {
       for (const k of split) value[k] = null;
     }
-    return value;
+    return { ...value, ...publicCostEstimate(r) };
   };
   const rows = (v, max, fn) => { if (!Array.isArray(v) || v.length > max) throw new Error('Invalid rows'); return v.map(fn); };
   const date = v => { if (!inRange(v, snapshot.range) || new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) !== v) throw new Error('Invalid date'); return v; };
@@ -163,12 +166,17 @@ export function publicInstallationDetails(value, snapshot) {
         if (r.costUsd !== null && numeric(r.costUsd) === null) throw new Error('Invalid cost');
         const priced = list.find(m => key(m) === key(r));
         return { date: date(r.date), ...model(r), totalTokens: num(r.totalTokens),
-          costUsd: priced?.costUsd === null ? null : r.costUsd, recordedUsageMessages: num(r.recordedUsageMessages) };
+          costUsd: priced?.costUsd === null ? null : r.costUsd,
+          ...publicCostEstimate(r, true),
+          recordedUsageMessages: num(r.recordedUsageMessages) };
       });
       if (daily) {
         if (new Set(daily.map(r => r.date + '/' + key(r))).size !== daily.length || daily.some(r => !list.some(m => key(r) === key(m)))) throw new Error('Invalid daily model partition');
         for (const r of list) {
           const days = daily.filter(d => key(d) === key(r));
+          const hasKnown = Object.hasOwn(r, 'knownCostUsd');
+          if (days.some(d => Object.hasOwn(d, 'knownCostUsd') !== hasKnown) ||
+              hasKnown && Math.abs(days.reduce((n, d) => n + d.knownCostUsd, 0) - r.knownCostUsd) > 1e-8 * Math.max(1, r.knownCostUsd)) throw new Error('Invalid known cost partition');
           if (days.reduce((n, d) => n + d.totalTokens, 0) !== r.totalTokens ||
               days.reduce((n, d) => n + d.recordedUsageMessages, 0) !== r.recordedUsageMessages ||
               r.costUsd !== null && (days.some(d => d.costUsd === null) || Math.abs(days.reduce((n, d) => n + d.costUsd, 0) - r.costUsd) > 1e-8 * Math.max(1, r.costUsd))) throw new Error('Invalid daily model partition');

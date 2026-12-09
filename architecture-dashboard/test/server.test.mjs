@@ -92,7 +92,7 @@ test('public /graphs deployment scopes assets, metadata, downloads and refresh s
   assert.ok(!html.body.includes('{{BASE_PATH}}'));
   for (const match of html.body.matchAll(/(?:src|href)="([/][^"#]+)"/g)) {
     // The approved AFP icon is an exact shared site asset, not an expanded graph-server file route.
-    if (match[1] === '/hub-assets/favicon.svg') continue;
+    if (['/hub-assets/favicon-graphs.svg', '/hub-assets/favicon-graphs-32.png', '/hub-assets/favicon-graphs-180.png'].includes(match[1])) continue;
     assert.ok(match[1].startsWith('/graphs/'),match[1]);
     assert.equal((await request(url,match[1],headers)).status,200,match[1]);
   }

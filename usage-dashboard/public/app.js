@@ -67,6 +67,28 @@
     target.requests = target.requests === null || row.requests === null ? null : target.requests + row.requests;
     return target;
   }
+  // Keep known estimates separate from completeness; a gap never means free usage.
+  function emptyCost() { return { knownUsd: 0, incomplete: false, missingEntries: 0 }; }
+  function addCost(total, row) {
+    const known = row.costUsd ?? row.knownCostUsd;
+    if (typeof known === 'number' && Number.isFinite(known) && known >= 0) total.knownUsd += known;
+    if (row.costUsd == null) {
+      total.incomplete = true;
+      total.missingEntries = total.missingEntries === null || !Number.isSafeInteger(row.missingCostEntries)
+        ? null : total.missingEntries + row.missingCostEntries;
+      if (!Number.isSafeInteger(total.missingEntries)) total.missingEntries = null;
+    }
+    return total;
+  }
+  function summarizeCost(rows) { return rows.reduce(addCost, emptyCost()); }
+  function formatCost(cost) {
+    if (!Number.isFinite(cost.knownUsd) || cost.incomplete && cost.knownUsd === 0) return 'Unavailable';
+    return currencyFormat.format(cost.knownUsd) + (cost.incomplete ? '+' : '');
+  }
+  function costGaps(cost) {
+    return cost.missingEntries === null ? 'Some records have incomplete cost data'
+      : count(cost.missingEntries) + (cost.missingEntries === 1 ? ' record has' : ' records have') + ' incomplete cost data';
+  }
   function tokenLabel(value) { return value === null ? 'Unavailable' : count(value); }
   function compactTokenLabel(value) { return value === null ? '—' : compact(value); }
   function emptyState(title, description) {
@@ -95,6 +117,17 @@
     const isInstant = (value) => isString(value) && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
     const isDay = (value) => isString(value) && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
     const assert = (condition) => { if (!condition) throw new Error('invalid-snapshot'); };
+    const validateCost = (row, daily = false) => {
+      assert(isObject(row) && (row.costUsd === null || isNumber(row.costUsd)));
+      const known = Object.hasOwn(row, 'knownCostUsd');
+      const missing = !daily && Object.hasOwn(row, 'missingCostEntries');
+      if (!known && !missing) return;
+      assert(known && isNumber(row.knownCostUsd));
+      assert(row.costUsd === null || row.costUsd === row.knownCostUsd);
+      if (daily) return;
+      assert(missing && Number.isSafeInteger(row.missingCostEntries) && row.missingCostEntries >= 0);
+      assert((row.costUsd === null) === (row.missingCostEntries > 0));
+    };
     assert(isObject(data) && data.schemaVersion === 1 && isInstant(data.generatedAt));
     assert(data.sourceUpdatedAt == null || isInstant(data.sourceUpdatedAt));
     if (data.source != null) {
@@ -121,7 +154,7 @@
     data.daily.forEach((row) => {
       assert(isObject(row) && isDay(row.date) && isString(row.model) && isString(row.provider));
       assert(categories.every(([key]) => row[key] === null || isNumber(row[key])) && isNumber(row.totalTokens) && (isNumber(row.requests) || data.scopeMode === 'installation' && row.requests === null));
-      assert(row.costUsd === null || isNumber(row.costUsd));
+      validateCost(row);
     });
     for (const key of ['skillDaily', 'agentRunDaily']) for (const row of data[key] ?? []) {
       assert(isObject(row) && isDay(row.date) && Number.isSafeInteger(row.count) && row.count >= 0 && isString(row[key === 'skillDaily' ? 'name' : 'agentId']));
@@ -139,6 +172,10 @@
       assert(isObject(detail) && (detail.range === null || isObject(detail.range)));
       for (const kind of ['models', 'agents', 'requests', 'skills'])
         assert(isObject(detail[kind]) && ['available', 'partial', 'unavailable'].includes(detail[kind].status));
+      for (const dimension of ['models', 'agents']) {
+        for (const row of detail[dimension].rows ?? []) validateCost(row);
+        for (const row of detail[dimension].daily ?? []) validateCost(row, dimension === 'models');
+      }
       const skills = detail.skills;
       if (skills.status === 'partial') {
         const coverage = skills.coverage;
@@ -240,6 +277,7 @@
   function setBusy(busy, quiet = false) {
     state.pending = busy;
     $('refresh-button').disabled = busy;
+    $('refresh-button').setAttribute('aria-busy', String(busy && !quiet));
     $('retry-button').disabled = busy;
     if (!quiet) {
       $('app-shell').setAttribute('aria-busy', String(busy));
@@ -436,7 +474,7 @@
     setText('overview-skills-link', installation ? 'Explore skill inventory and reads →' : 'Explore skills →');
     setText('overview-activity-link', installation ? 'Recorded usage records →' : 'Review activity →');
     setText('coverage-explanation', installation
-      ? 'Authoritative installation tokens and cost come from usage.cost. Recorded usage records are model-attributed retained usage-bearing contributions from sessions.usage; they may include user or tool records and omit contributions with unknown model identity. They are not complete provider HTTP request, task or run counts. Detail coverage and source freshness are independent of the installation totals. Missing attribution is unknown, not zero.'
+      ? 'Authoritative installation tokens and estimated usage costs come from usage.cost. Known cost subtotals remain visible when records are incomplete; + marks a partial estimate, not an invoice. Recorded usage records are model-attributed retained usage-bearing contributions from sessions.usage; they may include user or tool records and omit contributions with unknown model identity. They are not complete provider HTTP request, task or run counts. Detail coverage and source freshness are independent of the installation totals. Missing attribution is unknown, not zero.'
       : 'Totals reflect the records available in this snapshot. Missing cost is unavailable, not zero. Skill counts cover the whole snapshot. Activity descriptions are inferred from metadata, not copied from prompts. Recorded model entries are not verified provider HTTP calls.');
     const scope = data.scopeMode === 'installation' ? data.scopeLabel : data.scopeMode === 'all-conversations' ? 'All conversations with main · delegated specialists · retained partial history' : 'Project-only · ' + (data.scopeLabel || 'selected conversation and tasks');
     setText('scope-label', scope);
@@ -485,10 +523,11 @@
     const modelHref = pageUrl('models', { ...(state.period !== 7 ? { period: state.period } : {}), ...(state.model ? { filter: state.model } : {}) });
     $('metric-installation-cost').hidden = data.scopeMode !== 'installation';
     if (data.scopeMode === 'installation') {
-      const knownCost = authorityRows.reduce((sum, row) => sum + (row.costUsd ?? 0), 0);
-      const incomplete = authorityRows.some((row) => row.costUsd == null);
-      setText('metric-cost', covered && !incomplete ? currencyFormat.format(knownCost) : 'Unavailable');
-      setText('metric-cost-note', !covered ? 'Outside snapshot coverage' : incomplete ? 'Reported cost incomplete in selected dates' : 'USD · reported aggregate, not an invoice');
+      const cost = summarizeCost(authorityRows);
+      setText('metric-cost', covered ? formatCost(cost) : 'Unavailable');
+      setText('metric-cost-note', !covered ? 'Outside snapshot coverage' : cost.incomplete
+        ? 'USD · partial estimate; ' + costGaps(cost) + ' · not an invoice'
+        : 'USD · estimated usage cost, not an invoice');
     }
     $('metric-tokens-link').querySelector('.metric-action').textContent = data.scopeMode === 'installation' ? 'View daily totals →' : 'View models →';
     $('metric-tokens-link').href = modelHref;
@@ -630,11 +669,10 @@
     const totals = new Map();
     for (const row of filteredDaily) {
       const key = row.provider + '/' + row.model;
-      const value = totals.get(key) || { provider: row.provider, model: row.model, totalTokens: 0, recordedUsageMessages: 0, costUsd: 0, missingCost: false };
+      const value = totals.get(key) || { provider: row.provider, model: row.model, totalTokens: 0, recordedUsageMessages: 0, cost: emptyCost() };
       value.totalTokens += row.totalTokens;
       value.recordedUsageMessages += row.recordedUsageMessages;
-      if (row.costUsd === null) value.missingCost = true;
-      else value.costUsd += row.costUsd;
+      addCost(value.cost, row);
       totals.set(key, value);
     }
     const list = [...totals.values()].sort((x, y) => y.totalTokens - x.totalTokens);
@@ -661,11 +699,11 @@
       }
     }
     setText('models-subtitle', 'Attributed tokens in selected dates · separate from installation totals');
-    setText('models-note', 'Retained usage records are model-attributed contributions, not provider HTTP calls. Model detail shows the selected dates and full snapshot range.');
+    setText('models-note', 'Retained usage records are model-attributed contributions, not provider HTTP calls. + marks a partial estimate from known costs; daily incomplete-record counts are unavailable. Missing amounts are not assumed to be zero. Model detail shows selected dates and the full snapshot range.');
     if (!list.length) tableMessage($('model-table-body'), 5, 'No attributable model rows in selected dates.');
     else $('model-table-body').replaceChildren(...list.map((row) => {
       const line = tableRow(['', row.provider, count(row.totalTokens), count(row.recordedUsageMessages),
-        row.missingCost ? 'Unavailable' : currencyFormat.format(row.costUsd)]);
+        formatCost(row.cost)]);
       const id = row.provider + '/' + row.model;
       const link = element('a', 'text-link', row.model); link.href = pageUrl('models', { model: id });
       line.children[0].append(link); return line;
@@ -682,11 +720,13 @@
         const selection = list.find((item) => item.provider + '/' + item.model === selected);
         panel.append(installationPair('Selected-date attributed tokens', count(selection?.totalTokens ?? 0)),
           installationPair('Snapshot-range attributed tokens', count(row.totalTokens)),
-          installationPair('Snapshot-range cost', row.costUsd === null ? 'Unavailable' : currencyFormat.format(row.costUsd)),
+          installationPair('Snapshot-range cost', formatCost(summarizeCost([row]))),
           installationPair('Recorded usage records', count(row.recordedUsageMessages)));
+        const cost = summarizeCost([row]);
+        if (cost.incomplete) panel.append(element('p', 'fine-print', costGaps(cost) + ' in the full snapshot range. + marks the known partial estimate, not an invoice.'));
         const days = element('ul', 'detail-records');
         for (const day of selectedDays) days.append(element('li', '', day.date + ' · ' + count(day.totalTokens) + ' tokens · ' +
-          count(day.recordedUsageMessages) + ' usage records · ' + (day.costUsd === null ? 'cost unavailable' : currencyFormat.format(day.costUsd))));
+          count(day.recordedUsageMessages) + ' usage records · ' + formatCost(summarizeCost([day]))));
         panel.append(days);
       } else panel.append(emptyState('Model detail unavailable', 'The selected model has no public attributed row.'));
     }
@@ -714,7 +754,11 @@
         const track = element('span', 'agent-token-track'); track.setAttribute('aria-hidden', 'true');
         const bar = element('span', 'agent-token-fill'); bar.style.width = 100 * row.totalTokens / max + '%';
         track.append(bar);
-        item.append(label, track, element('span', 'agent-token-cost', row.costUsd === null ? 'Cost unavailable' : currencyFormat.format(row.costUsd) + ' reported cost'));
+        const cost = summarizeCost([row]);
+        const costLabel = formatCost(cost);
+        item.append(label, track, element('span', 'agent-token-cost', costLabel === 'Unavailable'
+          ? 'Cost unavailable' + (cost.incomplete ? ' · ' + costGaps(cost) : '')
+          : costLabel + (cost.incomplete ? ' partial estimate · ' + costGaps(cost) : ' estimated cost')));
         chart.append(item);
       }
       agentBox.append(chart);
@@ -1199,7 +1243,7 @@
   }
   function restoreFilters() {
     const period = Number(queryValue('period'));
-    state.period = [1, 7, 30].includes(period) ? period : 7;
+    state.period = [1, 7, 30, 90].includes(period) ? period : 7;
     const requestedModel = queryValue('filter');
     const availableModels = state.data?.scopeMode === 'installation'
       ? state.data.installationDetails?.models?.rows?.map((row) => row.provider + '/' + row.model) ?? []
@@ -1243,7 +1287,7 @@
         const range = currentRange();
         const list = element('ul', 'detail-records');
         state.data.daily.filter((row) => row.model === name && within(row.date, range.start, range.end) && within(row.date, state.data.range.start, state.data.range.end))
-          .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).forEach((row) =>
+          .sort((a, b) => b.date.localeCompare(a.date)).forEach((row) =>
             list.append(element('li', '', row.date + ' · ' + count(row.totalTokens) + ' tokens · ' + (row.requests === null ? 'entries unavailable' : count(row.requests) + ' entries') + ' · ' +
               categories.map(([key, label]) => label + ': ' + tokenLabel(row[key])).join(' · '))));
         box.append(list);

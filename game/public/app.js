@@ -33,12 +33,12 @@ export const ACTION_SOUNDS = Object.freeze({
 // Stable roster/mechanic IDs only; display labels and animation clips never select audio.
 export const THEMED_ACTION_SOUNDS = Object.freeze(Object.fromEntries(
   Object.keys(CHARACTER_THEMES).flatMap(id => Object.keys(ACTION_SOUNDS).map(move =>
-    [id + ':' + move, './assets/audio/' + id + '-' + move + '.wav' + (id === 'trischli-warrior' && move === 'attack' ? '?v=20261021-festival-puck1' : id === 'assessment-hoodie' && move === 'attack' ? '?v=20261109-bad-luck1' : '')]))
+    [id + ':' + move, './assets/audio/' + id + '-' + move + '.wav' + (id === 'trischli-warrior' && move === 'attack' ? '?v=20261201-nightclub146-1' : id === 'trischli-warrior' && move === 'special' ? '?v=20261202-beer-glass1' : id === 'assessment-hoodie' && move === 'attack' ? '?v=20261109-bad-luck1' : '')]))
 ));
 
 // The existing Dance Off marker is a stem, not a new generic hit category.
 export const ACTION_ACCENTS = Object.freeze({
-  'trischli-warrior:attack:accent': './assets/audio/trischli-warrior-attack-accent.wav?v=20261021-festival-puck1'
+  'trischli-warrior:attack:accent': './assets/audio/trischli-warrior-attack-accent.wav?v=20261201-nightclub146-1'
 });
 
 export const AUDIO_SOUNDS = Object.freeze({
@@ -1010,7 +1010,24 @@ if (typeof document !== 'undefined') (() => {
     select: (move, id) => actionAudio.actionSound(move, id),
     stop: () => actionAudio?.stopActions()
   });
-  battleWorld.onPresent = (event, frame) => actionCue.present(event, frame);
+  battleWorld.onPresent = (event, frame) => {
+    actionCue.present(event, frame);
+    // Match the existing audible contact/tableau, while keeping input locked through recovery.
+    const marker = actionSoundTiming(event.move, event.characterId + ':' + event.move).phase * event.ability.duration;
+    if ((frame.tableau || frame.fallback || frame.elapsed >= marker - .001) && presentation.impact(event.id)) {
+      // Do not re-run model/identity/layout work inside the audible contact frame.
+      const state = presentation.view(client.state);
+      for (const [team, key] of [['A', 'ace'], ['B', 'dynamo']]) {
+        health(key, state.teams[team].hp);
+        const box = $('player-preview').querySelector('[data-preview-team="' + team + '"]');
+        if (box) {
+          box.querySelector('progress').value = state.teams[team].hp;
+          box.querySelector('span').textContent = (characterTheme(state.teams[team].characterId)?.name || (team === 'A' ? 'Assessie with HSG hoodie' : 'Deadline Dynamo')) + ' · ' + state.teams[team].hp + ' HP';
+        }
+      }
+      setText('battle-message', present(state, window.ArenaUI.connected, client.secondsLeft()).message);
+    }
+  };
   battleWorld.onCelebrationLanding = event => celebrationCue.land(event);
   const skipKOButton = $('skip-ko');
   battleWorld.onKOStart = () => { skipKOButton.hidden = (typeof client !== 'undefined' && (client.role !== 'host' || document.body?.dataset.screen !== 'battle')); };

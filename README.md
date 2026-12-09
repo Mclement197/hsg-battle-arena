@@ -10,7 +10,20 @@ A browser-based, turn-based classroom battle game inspired by Pokémon and theme
 
 ## Current status
 
-Proposal and repository setup only. No game implementation, technology stack, build commands, or deployment has been selected yet. The existing untracked `usage-dashboard/` is separate dashboard work, not the game implementation.
+The first game implementation is available under `game/`: a Node authoritative HTTP/SSE backend and browser presenter/student UI. The dedicated user service `afp-game.service` is enabled and running on `127.0.0.1:18892`; local multiplayer, SSE and a real 15-second turn were verified. The game is live at https://afp.mclement.ch/game/ through the existing Cloudflare tunnel. Public HTML/assets, QR, host plus two students, vote replacement, SSE and a real 15-second turn were verified. See [deployment status and evidence](docs/game-deployment.md). `usage-dashboard/` is separate dashboard work and is not part of the game.
+
+## Local development
+
+Requires Node 22 or newer and npm.
+
+```sh
+cd game
+npm ci
+npm test
+npm start
+```
+
+Open http://127.0.0.1:3210/game/ . No build step or paid service is required. See [game setup](game/README.md), [HTTP/SSE contract](game/API.md), and [architecture/security boundaries](docs/game-architecture.md) for configuration, limits and the optional trusted Cloudflare connector mode.
 
 ## Group
 

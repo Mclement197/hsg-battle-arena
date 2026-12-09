@@ -86,6 +86,68 @@ function frontend({ boot = false, status = 200, payload = collectorSnapshot(), p
   return { ...context.contract, graphMounts: () => graphMounts, nodes, get: document.getElementById, loaded: context.loaded, activeLoaded: context.activeLoaded, requests, activeRequests, intervals, usageTimers, openingTimers, document, html, location, listeners, setActive(value) { activePayload = value; }, setActiveStatus(value) { activeStatus = value; }, setActiveWait(value) { activeWait = value; }, setPayload(value) { responsePayload = value; }, setFetchWait(value) { fetchWait = value; }, setStatus(value) { responseStatus = value; } };
 }
 const cells = (row) => row.children.map((cell) => cell.textContent);
+
+test('global header has one native return link to the AFP dashboard', async () => {
+  const ui = frontend({ boot: true, path: '/usage/skills' }); await ui.loaded;
+  const header = ui.html.split('<aside class="sidebar">')[1]?.split('</aside>')[0];
+  assert.ok(header, 'global header is present');
+  assert.ok(header.includes('class="dashboard-home header-home" href="https://afp.mclement.ch/" aria-label="Home — AFP project hub"'));
+  assert.ok(header.indexOf('dashboard-home') < header.indexOf('class="brand"'), 'Home precedes the usage wordmark');
+  const pageHeader = ui.html.split('<header class="page-header">')[1].split('</header>')[0];
+  assert.equal(pageHeader.includes('dashboard-home'), false, 'no duplicate home action beside refresh');
+  assert.ok(ui.html.split('<noscript>')[1].includes('class="dashboard-home"'), 'retain the no-script escape route');
+  let prevented = false;
+  const link = { getAttribute: () => 'https://afp.mclement.ch/', hasAttribute: () => false };
+  ui.listeners.get('document:click')({ target: { closest: () => link }, button: 0, preventDefault() { prevented = true; } });
+  assert.equal(prevented, false, 'the usage router must leave hub navigation to the browser');
+  assert.equal(ui.location.pathname, '/usage/skills');
+});
+function persistentRefreshLabel(ui) {
+  const button = ui.get('refresh-button');
+  // The minimal mock returns a throwaway span when the real button has no mock children.
+  const label = new (button.constructor)('span');
+  label.textContent = 'Refresh';
+  button.append(label);
+  return label;
+}
+
+test('manual refresh exposes busy state and restores it after success or failure', async () => {
+  const ui = frontend({ boot: true }); await ui.loaded;
+  const label = persistentRefreshLabel(ui);
+  let release; ui.setFetchWait(new Promise(resolve => { release = resolve; }));
+  ui.get('refresh-button').dispatch('click');
+  assert.equal(ui.get('refresh-button').disabled, true);
+  assert.equal(ui.get('refresh-button').getAttribute('aria-busy'), 'true');
+  assert.equal(label.textContent, 'Refreshing…');
+  release(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.get('refresh-button').disabled, false);
+  assert.equal(ui.get('refresh-button').getAttribute('aria-busy'), 'false');
+  assert.equal(label.textContent, 'Refresh');
+
+  ui.setStatus(503);
+  ui.get('refresh-button').dispatch('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.get('refresh-button').getAttribute('aria-busy'), 'false');
+  assert.equal(ui.get('refresh-button').disabled, false);
+  assert.equal(label.textContent, 'Refresh');
+  assert.equal(ui.state.stale, true);
+});
+
+test('quiet refresh stays visually idle while pending and still blocks overlaps', async () => {
+  const ui = frontend({ boot: true }); await ui.loaded;
+  const label = persistentRefreshLabel(ui);
+  let release; ui.setFetchWait(new Promise(resolve => { release = resolve; }));
+  const pending = ui.loadUsage({ quiet: true });
+  assert.equal(ui.get('refresh-button').disabled, true);
+  assert.equal(ui.get('refresh-button').getAttribute('aria-busy'), 'false');
+  assert.equal(label.textContent, 'Refresh');
+  await ui.loadUsage();
+  assert.equal(ui.requests.length, 2, 'quiet poll and initial load only; no overlap');
+  release(); await pending;
+  assert.equal(ui.get('refresh-button').disabled, false);
+  assert.equal(ui.state.data.generatedAt, now.toISOString());
+});
+
 const descendant = (node, className) => {
   if (node.className === className) return node;
   for (const child of node.children ?? []) { const match = descendant(child, className); if (match) return match; }
@@ -748,9 +810,9 @@ test('installation agent bars use exact full-range rows, sort, links, zero and i
   assert.deepEqual(chart.children.map(row => row.href), [
     '/usage/agents?agent=dev-ui&period=1', '/usage/agents?agent=low&period=1', '/usage/agents?agent=zero&period=1'
   ]);
-  assert.match(allText(chart.children[0]), /UI Engineer.*170 attributed tokens.*\$0\.17 reported cost/);
+  assert.match(allText(chart.children[0]), /UI Engineer.*170 attributed tokens.*\$0\.17 estimated cost/);
   assert.match(allText(chart.children[1]), /Low.*7 attributed tokens.*Cost unavailable/);
-  assert.match(allText(chart.children[2]), /Zero.*0 attributed tokens.*\$0\.00 reported cost/);
+  assert.match(allText(chart.children[2]), /Zero.*0 attributed tokens.*\$0\.00 estimated cost/);
   assert.equal(descendant(chart.children[0], 'agent-token-fill').style.width, '100%');
   assert.equal(descendant(chart.children[2], 'agent-token-fill').style.width, '0%');
   await ui.activeLoaded;
@@ -942,9 +1004,10 @@ test('detail changes repaint with unchanged authority revision, while receipt-on
   assert.equal(ui.get('metric-tokens').textContent, '170');
 });
 
-test('installation missing reported cost is unavailable rather than free', async () => {
+test('legacy installation missing cost remains unavailable rather than free', async () => {
   const totals = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, totalCost: 0.01, missingCostEntries: 1 };
   const data = installationSnapshot({ daily: [{ date: range.end, ...totals }], totals, updatedAt: now.getTime(), cacheStatus: { status: 'fresh' } }, range, now);
+  delete data.daily[0].knownCostUsd; delete data.daily[0].missingCostEntries;
   const ui = frontend({ boot: true, payload: data }); await ui.loaded;
   assert.equal(ui.get('metric-cost').textContent, 'Unavailable');
   assert.match(ui.get('metric-cost-note').textContent, /incomplete/);
@@ -1093,4 +1156,120 @@ test('installation overview skill link is truthful for healthy, empty and unavai
   for(const [data,expected] of [[observedInstallationSkills(),/skill inventory and reads/i],[zero,/skill inventory and reads/i],[installationFixture(),/skill inventory/i]]){
     const ui=frontend({boot:true,payload:data});await ui.loaded;assert.match(ui.get('overview-skills-link').textContent,expected);assert.doesNotMatch(ui.get('overview-skills-link').textContent,/reads are unavailable/i);
   }
+});
+
+test('partial installation cost preserves known estimates across selected dates and filters', async () => {
+  const data = installationFixture();
+  Object.assign(data.daily[0], { costUsd: null, knownCostUsd: 0.12, missingCostEntries: 2 });
+  data.daily.push({ ...data.daily[0], date: '2026-10-11', costUsd: 0.03, knownCostUsd: 0.03, missingCostEntries: 0 });
+  const ui = frontend({ boot: true, payload: data }); await ui.loaded;
+  assert.equal(ui.get('metric-cost').textContent, '$0.15+');
+  assert.match(ui.get('metric-cost-note').textContent, /partial estimate.*2 records.*incomplete.*not an invoice/i);
+  ui.state.period = 1; ui.renderFiltered();
+  assert.equal(ui.get('metric-cost').textContent, '$0.12+');
+  navigateMock(ui, '/usage?period=1&filter=openai%2Fgpt-6.1-sol');
+  assert.equal(ui.get('metric-cost').textContent, '$0.12+', 'headline remains installation-wide');
+  const updated = structuredClone(data); updated.daily[0].knownCostUsd = 0.20;
+  ui.setPayload(updated); await ui.loadUsage({ quiet: true });
+  assert.equal(ui.get('metric-cost').textContent, '$0.20+');
+});
+
+test('partial model and agent costs stay visible without inventing daily gap counts', async () => {
+  const data = installationFixture();
+  const model = data.installationDetails.models;
+  Object.assign(model.rows[0], { costUsd: null, knownCostUsd: 0.12, missingCostEntries: 2 });
+  Object.assign(model.daily[0], { costUsd: null, knownCostUsd: 0.12 });
+  Object.assign(data.installationDetails.agents.rows[0], { costUsd: null, knownCostUsd: 0.11, missingCostEntries: 1 });
+  const ui = frontend({ boot: true, path: '/usage/models', search: '?model=openai%2Fgpt-6.1-sol', payload: data }); await ui.loaded;
+  assert.equal(cells(ui.get('model-table-body').children[0])[4], '$0.12+');
+  assert.ok(allText(ui.get('model-detail')).includes('Snapshot-range cost $0.12+'));
+  assert.match(allText(ui.get('model-detail')), /2 records.*incomplete.*snapshot range/i);
+  assert.match(ui.get('models-note').textContent, /partial.*daily.*unavailable/i);
+  navigateMock(ui, '/usage/agents');
+  assert.ok(allText(ui.get('installation-agents')).includes('$0.11+ partial estimate'));
+  assert.match(allText(ui.get('installation-agents')), /1 record.*incomplete/i);
+});
+
+test('zero known subtotal with gaps is not presented as a free total', async () => {
+  const data = installationFixture();
+  Object.assign(data.daily[0], { costUsd: null, knownCostUsd: 0, missingCostEntries: 1 });
+  const ui = frontend({ boot: true, payload: data }); await ui.loaded;
+  assert.equal(ui.get('metric-cost').textContent, 'Unavailable');
+  assert.match(ui.get('metric-cost-note').textContent, /1 record.*incomplete/i);
+  Object.assign(data.daily[0], { costUsd: 0, knownCostUsd: 0, missingCostEntries: 0 });
+  ui.setPayload(structuredClone(data)); await ui.loadUsage();
+  assert.equal(ui.get('metric-cost').textContent, '$0.00');
+});
+
+test('legacy mixed-cost snapshots show only the known partial estimate without invented counts', async () => {
+  const data = installationFixture();
+  for (const row of data.daily) { delete row.knownCostUsd; delete row.missingCostEntries; }
+  data.daily.push({ ...data.daily[0], date: '2026-10-11', costUsd: null });
+  const ui = frontend({ boot: true, payload: data }); await ui.loaded;
+  assert.equal(ui.get('metric-cost').textContent, '$0.17+');
+  assert.match(ui.get('metric-cost-note').textContent, /partial estimate.*some records.*incomplete/i);
+});
+
+test('cost estimate fields are paired on aggregates but subtotal-only on model days', () => {
+  const ui = frontend();
+  const rowAt = [data => data.daily[0], data => data.installationDetails.models.rows[0], data => data.installationDetails.agents.rows[0]];
+  for (const rowOf of rowAt) {
+    for (const field of ['knownCostUsd', 'missingCostEntries']) {
+      for (const remove of [row => delete row[field], row => row[field] = undefined]) {
+        const data = installationFixture(); remove(rowOf(data));
+        assert.throws(() => ui.validateSnapshot(data), /invalid-snapshot/);
+      }
+    }
+    const legacy = installationFixture();
+    delete rowOf(legacy).knownCostUsd; delete rowOf(legacy).missingCostEntries;
+    assert.doesNotThrow(() => ui.validateSnapshot(legacy));
+  }
+  const data = installationFixture();
+  assert.ok(Object.hasOwn(data.installationDetails.models.daily[0], 'knownCostUsd'));
+  assert.equal(Object.hasOwn(data.installationDetails.models.daily[0], 'missingCostEntries'), false);
+  assert.doesNotThrow(() => ui.validateSnapshot(data));
+  data.daily[0].knownCostUsd += 1e-10;
+  assert.throws(() => ui.validateSnapshot(data), /invalid-snapshot/);
+});
+
+test('cost estimate extensions reject invalid amounts and impossible completeness', () => {
+  const ui = frontend();
+  for (const patch of [
+    { knownCostUsd: -1 }, { knownCostUsd: NaN }, { knownCostUsd: Infinity }, { knownCostUsd: '0.17' },
+    { knownCostUsd: 0.18 }, { missingCostEntries: -1 }, { missingCostEntries: 0.5 },
+    { missingCostEntries: Number.MAX_SAFE_INTEGER + 1 }, { missingCostEntries: 1 }
+  ]) {
+    const data = installationFixture(); Object.assign(data.daily[0], patch);
+    assert.throws(() => ui.validateSnapshot(data), /invalid-snapshot/);
+  }
+});
+
+test('90-day range includes retained totals and preserves deep links and model detail', async () => {
+  const data = richSnapshot();
+  data.range.start = '2026-07-15';
+  data.daily.push({ ...data.daily[0], date: '2026-08-01', totalTokens: 700 });
+  data.daily.push({ ...data.daily[0], date: '2026-07-15', model: 'fixture-model', totalTokens: 50 });
+  data.daily.push({ ...data.daily[0], date: '2026-07-14', model: 'fixture-model', totalTokens: 900 });
+  data.daily.push(...Array.from({ length: 31 }, (_, index) => ({ ...data.daily[0],
+    date: new Date(Date.UTC(2026, 8, index + 1)).toISOString().slice(0, 10), totalTokens: 1 })));
+  const deep = frontend({ boot: true, path: '/usage/models', search: '?model=fixture-model&period=90', payload: data });
+  await deep.loaded;
+  assert.equal(deep.state.period, 90);
+  assert.match(deep.html, /data-period="90"/);
+  assert.equal(deep.get('metric-tokens').textContent, '951');
+  assert.equal(descendant(deep.get('model-detail'), 'detail-records').children.length, 34, 'all in-range model days survive the former 30-row cap');
+  assert.match(allText(deep.get('model-detail')), /2026-08-01/);
+  assert.match(allText(deep.get('model-detail')), /2026-07-15/);
+  assert.doesNotMatch(allText(deep.get('model-detail')), /2026-07-14/);
+  assert.match(deep.get('metric-tokens-link').href, /period=90/);
+  deep.listeners.get('window:popstate')();
+  assert.equal(deep.state.period, 90);
+  await deep.loadUsage();
+  assert.equal(deep.state.period, 90);
+  const back = frontend({ boot: true, path: '/usage', search: '?period=30', payload: data }); await back.loaded;
+  back.location.search = '?period=90'; back.listeners.get('window:popstate')();
+  assert.equal(back.state.period, 90);
+  assert.equal(back.get('metric-tokens').textContent, '951');
+  navigateMock(back, back.get('metric-tokens-link').href);
+  assert.equal(back.state.period, 90);
 });

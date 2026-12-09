@@ -19,6 +19,12 @@ function sourceLink(path, line = 1) {
   a.href = basePath + '/sources/' + path + '#L' + line; a.target = '_blank'; a.rel = 'noopener';
   a.textContent = path + ':' + line; return a;
 }
+function applyZoom() {
+  const scale = $('zoom').value, diagram = $('diagram');
+  $('canvas').className = 'canvas ' + (scale === 'fit' ? 'fit' : 'zoom-' + scale);
+  // Percentages are relative to the exported SVG, never to the viewport.
+  diagram.style.width = scale === 'fit' || !diagram.naturalWidth ? '' : (diagram.naturalWidth * Number(scale) / 100) + 'px';
+}
 function showView() {
   if (!model) return;
   const id = viewId(), view = model.views.find(v => v.id === id);
@@ -47,7 +53,7 @@ function showView() {
   }));
   $('rules-note').textContent = model.views.find(item => item.id === 'game')?.rulesNote || '';
   $('evidence-intro').textContent = gameViews.has(id)
-    ? 'Read authored notes beside the diagram; check current definitions below. Lecture 08: keep diagrams and documentation consistent with source.'
+    ? 'Start with the reading guide, then open Components & source evidence below to check the implementation. These are source-backed interpretations, not live traces.'
     : 'Each component is linked to local extracted metadata. These links never expose raw source.';
   $('diagram').src = basePath + '/diagrams/' + id + '.svg?revision=' + revision;
   $('diagram').alt = view.name + '. A text explanation and source evidence follow the diagram.';
@@ -127,7 +133,8 @@ $('regenerate').addEventListener('click', async () => {
   } catch (error) { requestError = error.message; issue(requestError); }
   finally { submitting = false; $('regenerate').textContent = 'Regenerate'; $('regenerate').disabled = false; void poll(); }
 });
-$('zoom').addEventListener('change', () => { $('canvas').className = 'canvas ' + ($('zoom').value === 'fit' ? 'fit' : 'zoom-' + $('zoom').value); });
+$('zoom').addEventListener('change', applyZoom);
+$('diagram').addEventListener('load', applyZoom);
 $('filter').addEventListener('input', inventory);
 window.addEventListener('hashchange', showView);
 document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (!document.hidden) void poll(); });

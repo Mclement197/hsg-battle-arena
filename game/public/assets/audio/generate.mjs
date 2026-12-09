@@ -102,6 +102,9 @@ export function buildNamedSound(characterId, move) {
   if (key === 'trischli-warrior:attack') {
     return execFileSync('python3', [fileURLToPath(new URL('./generate-dance-off.py', import.meta.url))]);
   }
+  if (key === 'trischli-warrior:special') {
+    return execFileSync('python3', [fileURLToPath(new URL('./generate-throw-a-beer.py', import.meta.url))]);
+  }
   const samples = new Float64Array(Math.round(NAMED_DURATIONS[characterId][index] * RATE));
   let seed = 0x485347;
   const random = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 2147483648 - 1; };
@@ -200,10 +203,6 @@ export function buildNamedSound(characterId, move) {
     case 'trischli-warrior:heal': // Glass of Water: three rounded liquid drops and a restrained glass glint.
       [600, 800, 1000].forEach((hz, i) => tone(i * .095, .23, hz * 1.35, hz, .8, 14));
       friction(.03, .15, .15, 1400, 15); tone(.24, .25, 1600, 1600, .25, 13, 'glass'); break;
-    case 'trischli-warrior:special': // Throw a Beer: fizzy flight, broad splash, small bouncing bubbles.
-      charge(500, 1500, .16); friction(0, .16, .35, 3600, 2, 52);
-      friction(.17, .33, 1, 2300, 8, 23); tone(.17, .30, 650, 420, .7, 15);
-      [800, 1150, 700].forEach((hz, i) => tone(.25 + i * .075, .16, hz * 1.3, hz, .35, 19)); break;
     case 'bad-teacher:attack': // Red Pen: sharp scratch and a clipped correction mark.
       friction(0, .11, 1, 4300, 12, 130); tone(.035, .18, 1400, 650, .65, 20);
       friction(.065, .05, .45, 2800, 30); break;

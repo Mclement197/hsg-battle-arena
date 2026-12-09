@@ -2,13 +2,15 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomUUID,createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
-import { join,relative,resolve,dirname } from 'node:path';
+import { join,dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath,pathToFileURL } from 'node:url';
-import { reconcile,publicSnapshot,SEVERITIES } from './model.mjs';
+import { reconcile,publicSnapshot,recordRunAssessment,SEVERITIES } from './model.mjs';
 import {repairParsing,errorDetails as describeErrors} from './sast.mjs';
 import {loadScheduling} from './scheduling.mjs';
 import {openArtifacts} from './artifacts.mjs';
+import {openTemporaryRoot} from './temporary.mjs';
+import {scanSecrets} from './secrets.mjs';
 const execFile=promisify(execFileCallback);
 const leases=new WeakMap();
 export async function withScanLock(dataDir,task) {
@@ -21,10 +23,12 @@ const apps={game:'game',usage:'usage-dashboard',architecture:'architecture-dashb
 const iso=()=>new Date().toISOString();
 const hash=x=>createHash('sha256').update(x).digest('hex');
 export async function command(file,args,{cwd=ROOT,timeout=45000}={}) {
- const env={HOME:homedir(),PATH:process.env.PATH||'/usr/bin:/bin',LANG:'C.UTF-8',NO_COLOR:'1',GOMAXPROCS:'2',GOMEMLIMIT:'256MiB',npm_config_ignore_scripts:'true',npm_config_audit:'false'};
+ const temporary=await openTemporaryRoot();
+ const env={TMPDIR:temporary.path,TMP:temporary.path,TEMP:temporary.path,HOME:homedir(),PATH:process.env.PATH||'/usr/bin:/bin',LANG:'C.UTF-8',NO_COLOR:'1',GOMAXPROCS:'2',GOMEMLIMIT:'256MiB',npm_config_ignore_scripts:'true',npm_config_audit:'false'};
  for(const key of ['XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS'])if(process.env[key])env[key]=process.env[key];
  try { const r=await execFile(file,args,{cwd,timeout,maxBuffer:8*1024*1024,env,killSignal:'SIGKILL'});return {code:0,stdout:r.stdout}; }
  catch(e) {return {code:typeof e.code==='number'?e.code:-1,stdout:e.stdout||'',failed:!!e.killed||typeof e.code!=='number'};}
+ finally {try{await temporary.verify();}finally{await temporary.close();}}
 }
 export async function atomic(path,value) {
  const store=await openArtifacts(dirname(path));try{await store.preflight();await store.atomic(path.slice(dirname(path).length+1),value);}finally{await store.close();}
@@ -93,40 +97,8 @@ async function runScan({dataDir=DATA,mode='full',lease}={}) {
    return {findings:npmFindings(JSON.parse(r.stdout),component)};
   });
   await observe('secrets','secrets',async()=>{
-   const tool=join(DATA,'tools/gitleaks');try{await fs.access(tool);}catch{return{status:'unavailable'};}
-   // Positive traversal control: a bare descriptor symlink can look like an
-   // empty directory to walkers. Verify the same anchored directory/report
-   // protocol against a synthetic token before accepting a clean real scan.
-   const probe=await store.scanDirectory(artifact('scanner-probe'),{create:true});
-   const synthetic=['AK','IA','ABCDEFGHIJKLMNOP'].join('');
-   try {
-    await store.write(artifact('scanner-probe/probe.js'),'const credential="'+synthetic+'";');
-    const report=await store.report(artifact('probe-report.json'));
-    const checked=await command(tool,['dir',probe,'--redact=100','--no-banner','--no-color','--report-format','json','--report-path',report,'--exit-code','1'],{timeout:10000});
-    const found=JSON.parse(await store.read(artifact('probe-report.json')));
-    if(checked.code!==1||!Array.isArray(found)||!found.some(f=>f.RuleID==='aws-access-token')||JSON.stringify(found).includes(synthetic))throw new Error('Secret scanner traversal control failed');
-   } finally {await store.remove(artifact('scanner-probe'),{recursive:true});await store.remove(artifact('probe-report.json'));}
-   const staging=await store.scanDirectory(artifact('source'),{create:true});
-   const files=await command('git',['ls-files','-z','--cached','--others','--exclude-standard','--',...Object.values(apps)]);
-   if(files.code!==0)throw new Error('File inventory failed');
-   const manifest=[];let bytes=0;
-   for(const file of files.stdout.split('\0').filter(Boolean)) {
-    if(!/\.(?:m?js|cjs|json|md|ya?ml|toml|html|css|ts|tsx|env|txt)$/.test(file) || /(?:^|\/)(?:node_modules|evidence|graft|art|vendor|assets)(?:\/|$)/.test(file))continue;
-    const source=resolve(ROOT,file);if(!source.startsWith(ROOT))throw new Error('Escaped file');
-    const st=await fs.lstat(source).catch(()=>null);if(!st||!st.isFile()||st.isSymbolicLink()||st.size>1024*1024)continue;
-    bytes+=st.size;if(bytes>32*1024*1024||manifest.length>=3000)throw new Error('Source budget exceeded');
-    await store.directory(artifact('source/'+dirname(file)),{create:true});await store.write(artifact('source/'+file),await fs.readFile(source));manifest.push(file);
-   }
-   run.secretScope={files:manifest.length,bytes,traversalControl:'verified synthetic positive control',exclusions:'binary and >1MiB files, dependency/vendor/assets/art/evidence/graft directories, Git history and ignored files'};
-   const secretReport=await store.report(artifact('gitleaks-redacted.json'));
-   const r=await command(tool,['dir',staging,'--redact=100','--no-banner','--no-color','--max-target-megabytes','1','--report-format','json','--report-path',secretReport,'--exit-code','1'],{timeout:90000});
-   // The temporary working copy is local and private; delete it as soon as the scanner settles.
-   await store.remove(artifact('source'),{recursive:true});
-   if(r.failed||![0,1].includes(r.code))throw new Error('Secret scan failed');
-   const raw=JSON.parse(await store.read(artifact('gitleaks-redacted.json')));
-   const findings=raw.map(f=>({source:'secrets',kind:'secret',component:Object.entries(apps).find(([,v])=>relative(staging,f.File).startsWith(v+'/'))?.[0]||'security',key:hash(JSON.stringify([relative(staging,f.File),f.RuleID,f.Fingerprint?.split(':').slice(-1)[0]])),severity:'high',confidence:'medium',evidence:{file:relative(staging,f.File),rule:f.RuleID,line:f.StartLine,redacted:true}}));
-   // Never retain matches, lines of source or candidate secret values, even in private reports.
-   await store.atomic(artifact('gitleaks-redacted.json'),findings);return {findings};
+   const result=await scanSecrets({root:ROOT,apps,store,prefix,tool:join(DATA,'tools/gitleaks'),execute:command});
+   if(result.scope)run.secretScope=result.scope;return result;
   });
   await observe('sast','sast',async()=>{
    const tool=join(DATA,'tools/opengrep');try{await fs.access(tool);}catch{return{status:'unavailable'};}
@@ -178,7 +150,9 @@ async function runScan({dataDir=DATA,mode='full',lease}={}) {
    const seed=reconcile({incidents:[],runs:[]},{id:randomUUID(),finishedAt:'2026-10-27T10:15:25Z',findings:[history],scans:[]}).state.incidents[0];
    Object.assign(seed,{status:'resolved',resolvedAt:'2026-10-27T10:15:25Z'});seed.history.push({event:'resolved',at:seed.resolvedAt,runId:seed.lastRunId});result.state.incidents.push(seed);
   }
-  await store.atomic(artifact('run.json'),{run,observations:result.observations,events:result.events});
+  // Record contemporaneous whole-run measurements; never reconstruct historical fix gains.
+  run.assessment=recordRunAssessment(result.state);
+  await store.atomic(artifact('run.json'),{run:result.state.latestRun,observations:result.observations,events:result.events});
   await store.append('observations.ndjson',result.observations.map(x=>JSON.stringify(x)+'\n').join(''));
   await store.append('events.ndjson',result.events.map(x=>JSON.stringify(x)+'\n').join(''));
   await store.atomic('state.json',result.state);

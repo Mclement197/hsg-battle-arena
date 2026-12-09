@@ -197,7 +197,7 @@ Seven WAVs and the requested battle and victory WebM/Opus recordings now preload
 - **Included:** `victory.webm`, full original format 251 WebM/Opus download, **82,632 bytes**, byte-for-byte unchanged: no trimming, normalization, looping, transcoding, pitch/tempo edit or substitute. Native Chromium 1243 decode at 48 kHz: **5.4683125 seconds**, 2 channels, 262,479 frames.
 - **SHA-256 (download and included file):** `f0cf0be0c1cb3e061e12957d34300a49f24e5918feea6eb10e963997968046b7`.
 - **Acquisition:** existing yt-dlp runner, metadata dump followed by `--compat-options no-certifi --no-playlist -f 251`, honoring the runner CA. No login/cookies, access-control bypass, payments, new dependency or service.
-- **Playback:** only a live authoritative running → finished edge in the same room/match plays the complete source once on host and players. Battle music stops before victory starts. The synthesized win cue is removed; the final authoritative attack effect is retained. Victory uses Music (0.9 source gain × current Music slider), not SFX; battle-only 0.5 multiplier remains unchanged, as do lobby/countdown/SFX levels, default ON preference and exact labels/hint. Initial/reload/reconnect/duplicate/regressive/historical finished snapshots never replay it. Reset creates a new match and re-arms. Mute, suspension, disconnect, reset and leaving stop the active source. No load/unmute/gesture callback starts a skipped victory later. Optional victory fetch/decode failure leaves base audio ready, showing a separate unavailable hint without silently disabling lobby, battle or action audio. Native browser verification covers actual buffers/graph on desktop and touch-emulated Chromium; physical speakers and Safari remain unverified. No server restart, config change, deployment or live room mutation was performed.
+- **Playback:** only a live authoritative running → finished edge in the same room/match plays the complete source once on host and players. Battle music stops before victory starts. The synthesized win cue is removed; the final authoritative attack effect is retained. Victory uses Music (0.45 source gain × current Music slider), not SFX; battle-only 0.5 multiplier remains unchanged, as do lobby/countdown/SFX levels, default ON preference and exact labels/hint. Initial/reload/reconnect/duplicate/regressive/historical finished snapshots never replay it. Reset creates a new match and re-arms. Mute, suspension, disconnect, reset and leaving stop the active source. No load/unmute/gesture callback starts a skipped victory later. Optional victory fetch/decode failure leaves base audio ready, showing a separate unavailable hint without silently disabling lobby, battle or action audio. Native browser verification covers actual buffers/graph on desktop and touch-emulated Chromium; physical speakers and Safari remain unverified. No server restart, config change, deployment or live room mutation was performed.
 
 ## Approved named-action candidate (2026-10-20)
 
@@ -230,7 +230,7 @@ checkout; they are not routing keys and are not rewritten by this candidate.
 | `free-rider` | Copy / Paste: 900 Hz repeated digital clicks, stronger second click at 65 ms | Paper Decoy: fluttering thin-paper noise and hollow double lock | Group Credit: E5/G5/C6 contributions converge on a shared reward | AI Slop: accelerating computation, irregular stepped pulses and garbled noise splat | 260 / 340 / 560 / 700 |
 | `tryhard` | Formula: tight 700/1050/700 Hz calculator triplet, dry answer | Textbook: heavy cover clap, 480 Hz body, 1000 Hz binding catch | Extra Credit: accelerating D5/F-sharp5/A5 point increments | A+: 800→1800 Hz score preparation, bright emphatic grade ping | 240 / 320 / 520 / 660 |
 | `assessment-hoodie` | Bad Luck: one original lightning crack at 55 ms and a short noisy thunder body | Hood Up: low fabric swish, paired 650/850 Hz protective tucks | Take Hoodie Off: fabric peel opens into 450/675/900 Hz airy recovery | Skip Maths A Lecture: classroom ticks give way to syncopated 800/1050/1400 Hz exit accents | 500 / 340 / 560 / 700 |
-| `trischli-warrior` | Dance Off: approved Puck voice then original150BPM festival-techno drop; separate1276ms marker | Call the Bouncer: two call chirps answered by weighty 500/750 Hz guard lock | Glass of Water: three downward-curving 600/800/1000 Hz droplets and glass glint | Throw a Beer: 500→1500 Hz fizzy flight, broad splash, bouncing bubbles | 2200 / 360 / 540 / 720 |
+| `trischli-warrior` | Dance Off: approved Puck voice then original146BPM nightclub groove; separate1276ms marker | Call the Bouncer: two call chirps answered by weighty 500/750 Hz guard lock | Glass of Water: three downward-curving 600/800/1000 Hz droplets and glass glint | Throw a Beer: approved original glass crack at 170 ms, hollow vessel body and irregular fading shards | 2200 / 360 / 540 / 720 |
 | `bad-teacher` | Red Pen: high-mid scratch and clipped 1400→650 Hz correction stroke | Curved Exam: paper flex, 650→950→650 Hz bowed locking accents | Brian AI: soft 650/850 Hz learning taps, then reassuring rising E5/G-sharp5/C-sharp6 answer | Failed: 500→1200 Hz tension cut by rejection stamp and descending 700→350 Hz buzzer | 240 / 360 / 560 / 680 |
 
 Common generation for those23 unchanged cues: 24 kHz mono PCM16, xorshift32 seed `0x485347` reset per cue,
@@ -410,7 +410,6 @@ an already-started buildup can still leave that accent early by the stall durati
 
 - **Included:** `ronaldo_siuu.mp3`, copied byte-for-byte from the user-supplied `ronaldo_siuu.mp3` (23,449 bytes; 1.410 seconds effective duration from MP3 Info frame count and encoder delay/padding). No trimming, stretching, transcoding, normalization, or substitute sound.
 - **SHA-256 (supplied and included file):** `7321144635840f2b57545e7fb082397134912ff03097f2560a60f920490af01b`.
-- **Current playback:** full buffer at rate 1, offset 0, non-looping; SIUUU source gain 0.9 (twice its original 0.45) × SFX slider. The separate two-second KO and five-second celebration remain unchanged; victory waits for natural SIUUU completion.
 - **Provenance and rights:** supplied by the user on 2026-11-21; original source unknown. Reuse and redistribution rights have not been verified. No license or rights clearance is claimed; resolve permissions before publication.
 
 
@@ -678,3 +677,129 @@ microphone or display-scanout measurements. Native software-rendered cases sough
 to the 55 ms accent; smooth-frame prelude behavior is covered by the unit tests,
 not claimed as demonstrated by these slower native frames. The waveform peak is
 3.792 ms after onset; the existing seek ramp and hardware latency remain.
+
+
+## Approved Dance Off — Close Room nightclub refresh (2026-12-01)
+
+Supersedes the Festival Techno instrumental above only. Philippe approved exact
+preview message1577248105081081907. Fresh original146BPM close-room D-minor-centered
+techno: tuned tight kick, warm syncopated harmonic bass, clipped hats/clap and a
+narrow D4-D5-C5-D4 acid/pluck hook with51ms dark reflection. No festival chord
+stack/crash, external sample, quoted melody, orchestral sound or new voice generation.
+Author: OpenClaw game-sound-designer. Original contribution terms for maintainers;
+no third-party recording license or CC0 invented. Puck model/code Apache-2.0 and
+production-use evidence above is carried forward in audio-sources/dance-off/provenance.json,
+not a new guarantee of generated-WAV rights. No model/code bundled. Prior full record
+retained as festival-provenance-20261021.json for historical provenance.
+
+Exact shipping WAVs, mono24kHz PCM16:
+- trischli-warrior-attack.wav:2.200s,105644bytes, SHA2560e45d6e0290885cc3457ca147b43c1b8474997f9cb4eb9f5c0d9baa2b490661a.
+- trischli-warrior-attack-accent.wav:.320s,15404bytes, SHA256be1013a0b9559b00f14d1114922d5602c6e1d624b630fd54d517e3dcd0ca81c0.
+- Integer sum at frame30624/1.276s exactly matches approved lossless preview
+  SHA256a4f0b61a7b82b40fa6c9c16b982e55a673f2a83132031c00b245eed377d0597a.
+- Approved MP3 audition SHA256353d26ccbf07988abbaae95daae2d95991bec1fc0e2cfe20d2a8674b7d0df387.
+  Lossy audition only, never decoded to make shipping stems.
+
+All15797 approved Puck frames retained at100ms onset with uniform gain
+.49342893492778594 and normal PCM16 rounding <=.5LSB; no trim/time/pitch/FX edit.
+Speech ends758.208ms, with instrumental silence underneath. First full kick865.041ms.
+Independent marker remains1276ms. Reproduce using scoped Python --stem/--output
+commands above. Fixed embedded score/seed20261201; Python stdlib only, WAV stdout
+unless explicit --output. Existing JS buildNamedSound/buildDanceOffAccent still
+delegate to the same path; no global generator run or unrelated recipe change.
+
+Objective audition checks: combined peak−3.484dBFS, RMS−20.279dBFS;4x cubic peak
+estimate−3.439dBFS (not certified true peak). Finite samples, zero clipping and
+zero boundaries. Independent stem peak-sum1.169983, or.526492 after unchanged.45
+source gain. Original Puck SHA remains3fe1c9b530c4da9738e03effc466745841579f1f8c550312fe0a499265f33013.
+Subjective listening and real-device intelligibility are not waveform-test claims.
+
+Cache plan: index loads app.js?v=20261201-nightclub146-1; only Dance Off bed/accent
+asset query versions advance with it. Unchanged battle-world/contract URLs retain
+one existing contract identity. All other audio, Bad Luck, Siuu, music/gains,
+intro/countdown, controls, .58/2200ms choreography, authoritative ownership/dedup,
+cancellation/tail and gesture lifecycle remain untouched.
+
+Candidate verification (2026-12-01, not deployment): focused51/51 tests passed.
+Chromium153.0.8010.12 Linux x64, desktop host1100x760 and iPhone13-emulated player
+390x664 CSS viewport:10 normal/queued/reduced-motion/stalled-render PCM marker cases
+and6 renderer-loss fallback cases passed at both sliders100%; max marker PCM
+residual4.5ms, measured mixed peak.409092. Separate14 both-stem lifecycle cases
+passed (natural final tail plus mute/suspend/hidden/reconnect/reset/leave per layout).
+The lifecycle fixture accelerates only its world clock through existing KO/Siuu
+phases; native audio remains real-time. 48/96kHz native decode independent peak-sum
+bounds stay below.795 battle and.650 victory at maximum sliders. All33 other audio
+files byte-identical. These are Chromium emulation/graph tests, not physical
+iPhone/Safari/speaker listening or an unrelated full-suite pass.
+
+
+### Throw a Beer — approved glass crack (2026-12-02, isolated implementation)
+
+This section supersedes the old splash/bubble recipe for trischli-warrior:special only.
+Philippe approved the exact private MP3 preview (delivery message 1577367378847604807)
+for implementation in message 1577631227194638427. The shipping source is the original
+lossless WAV, not an MP3 transcode: SHA-256
+66377fa7e5eefc987dfbadc5a016c146eadba3afe5b30ada8bb121e410729420.
+
+Author/source: OpenClaw game-sound-designer, original deterministic local synthesis,
+2026-12-01. No external samples, recordings, source URL, third-party license/version
+or attribution obligations. No CC0 or separate distribution license is asserted;
+maintainers determine the terms of this original contribution. Full source/settings,
+acceptance messages and measured preview provenance: audio-sources/throw-a-beer/provenance.json.
+No new services, accounts, dependencies or paid tools.
+
+Reproduce this sound alone with Python stdlib:
+
+    python3 public/assets/audio/generate-throw-a-beer.py --output /tmp/throw-a-beer.wav
+
+Default stdout also integrates with buildNamedSound('trischli-warrior','special') in
+generate.mjs. Do not run the all-assets generator for this single replacement.
+The companion retains the exact approved synth function and changes only output I/O.
+
+Recipe: seed 2026120117; quiet 170 ms unpitched air/fizz lead; ONE 12 ms fracture at
+frame 4080; short hollow modes at 683/1169/1789/2671/4213/5531/7279 Hz; 55 irregular
+low-amplitude shard grains, dense early and sparse late. Last shard ends at 574.872 ms
+(about 405 ms after contact). Per-layer smooth attack/release, DC rejection and silent
+final boundary. No musical phrase, evenly-spaced hits, giant smash or reverb wash.
+
+Exact asset: 720 ms, 24 kHz mono PCM16, 17,280 frames, 34,604 bytes. Existing decoded
+48 kHz mono buffer is approximately 138,240 bytes. Measured PCM peak -4.014 dBFS,
+50 ms maximum RMS -17.889 dBFS; first/last frames zero, no clipped samples. Preview
+4x cubic interpolated peak -3.530 dBFS is an estimate, not certified true peak.
+The exact approved dynamics are retained; no new loudness normalization.
+
+Current opponent-contact contract remains duration 2200 ms / phase .59 = 1298 ms,
+clip accent .170 s; nominal clip start 1128 ms. Reduced-motion/renderer-fallback
+continues seeking to the existing accent, with the unchanged 3 ms seek-in fade.
+No new stem, cue path, scheduler, choreography, target or gameplay change.
+
+Cache plan: only Beer WAV URL and index's app.js query become 20261202-beer-glass1.
+Dance Off bed/accent retain 20261201-nightclub146-1, Bad Luck retains its existing query;
+world/contract/styles module identities remain unchanged. Default-on, music/SFX
+controls, mute/unlock/resume, event consumption and all gains remain unchanged.
+Refresh existing clients after parent-approved publication. This isolated candidate
+is not itself a publication. No new listening or physical-device sign-off is claimed;
+the user has accepted the exact private preview.
+
+
+Candidate verification: 119 focused Node audio/synchronization/identity tests passed.
+Installed Chromium 153.0.8010.12 on Linux x64 passed 24 real renderer/native mixed-PCM
+contact cases (both teams, normal/queued/reduced/end-crossing stall) plus nine genuine
+renderer-loss label cases across desktop, iPhone 13 emulation and iPad emulation.
+Maximum measured PCM/contact residual was 1 ms; max-slider observed output peak .478255.
+Twenty-one active-native-source lifecycle checks passed: natural final tail plus mute,
+suspend, hidden, reconnect, reset and leave on all three layouts, including no replay
+on recovery/history. Final-tail fixture accelerates only the world choreography clock;
+native audio remains real-time. No physical Safari/iOS/speaker verification is implied.
+
+Native 48/96 kHz decode peak is .751783. Conservative one-cue-plus-protected-music
+peak-sum bounds: battle maximum .604252, battle default .363725, victory maximum
+.458741. These are measured graph bounds, not perceived-loudness/masking approval.
+The existing battle recording can overshoot 0 dBFS in isolation; its unchanged .225
+gain is included in the bound. All 34 other audio assets remain byte-identical.
+The accepted fracture has lower 50 ms RMS than the common chip/material cues; the
+generic energy test now pins this approved dynamic range instead of normalizing it.
+
+Ordinary-cue fallback semantics are retained: a delayed renderer-failure label emits
+one contact-seeked cue when that label is presented. Dance Off's separate expired
+full-score suppression rule is not incorrectly applied to this short ordinary cue.

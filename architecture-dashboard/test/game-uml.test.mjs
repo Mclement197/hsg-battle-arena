@@ -41,6 +41,7 @@ test('checkout provenance resolves; actual classes and conceptual records stay d
   assert.deepEqual(classes.filter(n=>n.stereotype==='record').map(n=>n.label),['Room','TeamState','Player','Turn','ResolvedResult','Prebattle']);
   for(const n of classes.filter(n=>n.stereotype==='record')) assert.deepEqual(n.operations,[]);
   for(const n of classes.filter(n=>n.stereotype==='class')) {
+    assert.ok(n.operations.length, n.label + ' has source-backed operations');
     const symbols=snapshot.source.get(n.provenance.path).symbols;
     for(const token of n.operations.join(';').split(/[; ]+/).filter(x=>x.endsWith('()'))) {
       const name=token.slice(0,-2); assert.ok(symbols.some(s=>s.qualifiedName===n.label+'.'+name),n.label+'.'+name);
@@ -125,7 +126,9 @@ test('conceptual record fields match authoritative objects rather than snapshot-
 });
 
 test('sequence has ordered messages, alt branches, activations and later tick/SSE', async t => {
-  const f=await fixture(); t.after(f.cleanup); const m=buildModel(await scan(f.root));
+  const f=await fixture(); t.after(f.cleanup);
+  await f.put('game/public/app.js', 'export class ArenaClient { request() {} mutate() {} accept() {} } export function paintState() {} const battleWorld={}; battleWorld.onComplete=e=>presentation.complete(e.id);');
+  const m=buildModel(await scan(f.root));
   const v=m.views.find(v=>v.id==='sequence'), messages=m.edges.filter(e=>v.edges.includes(e.id));
   assert.equal(v.uml.lifelines.length,4); assert.ok(v.uml.activations.length>=4);
   const alt=v.uml.fragments[0]; assert.equal(alt.label,'alt');
@@ -137,6 +140,13 @@ test('sequence has ordered messages, alt branches, activations and later tick/SS
   assert.ok(get('impact').y<alt.y+alt.height);
   assert.match(v.uml.note,/no assumed HTTP\/SSE network arrival order/);
   assert.equal(get('ack').kind,'return'); assert.equal(get('sse-host').kind,'async');
+  assert.equal(get('snapshot-call').kind, 'call');
+  assert.equal(get('snapshot').kind, 'return');
+  assert.ok(get('accept').y < get('snapshot-call').y && get('snapshot-call').y < get('snapshot').y);
+  assert.equal(get('changed').provenance.path, 'game/src/engine.mjs');
+  assert.equal(get('broadcast').source, 'sequence-http');
+  assert.equal(get('broadcast').target, 'sequence-http');
+  assert.ok(get('changed').y < get('broadcast').y && get('broadcast').y < get('sse-host').y);
 });
 
 test('missing definitions omit affected shapes and never leave dangling UML relations', async t => {
@@ -179,7 +189,7 @@ test('native validator: class and sequence are warning-free; component warnings 
     const checked=spawnSync('python3',['-B',fileURLToPath(new URL('../vendor/drawio/validate.py',import.meta.url)),f.root+'/'+id+'.drawio','--json'],{encoding:'utf8'});
     assert.equal(checked.status,0,checked.stdout+checked.stderr);
     const report=JSON.parse(checked.stdout); assert.equal(report.errors,0);
-    if(id!=='component'&&id!=='all') { assert.equal(report.warnings,0,checked.stdout); continue; }
+    if(id!=='component'&&id!=='all') { assert.equal(report.warnings,0,id+': '+checked.stdout); continue; }
     const expected = [
       ...['commands','snapshots','rules'].map(x=>'W-POSITION:component-'+x+'-provided'),
       ...['ui','http','arena','policy','stats','presentation','world'].flatMap(x=>[1,2].map(n=>'W-OVERLAP:component-'+x+'-icon,component-'+x+'-tab'+n))
@@ -208,4 +218,74 @@ test('presentation notation follows parsed methods AND callback wiring in both c
     const rendered=await render(m);
     for (const format of ['svg','drawio']) assert.ok(rendered[format].sequence.includes(hooked?'presentation.impact':'presentation.complete'));
   }
+});
+
+test('unhooked callbacks and removed operations are not advertised as verified behavior', async t => {
+  const f=await fixture(); t.after(f.cleanup);
+  await f.put('game/public/battle-contract.js', 'export class BattleEvents { consume() {} reset() {} } export class BattlePresentation { consume() {} view() {} reset() {} get busy() {} }');
+  const model=buildModel(await scan(f.root));
+  assert.ok(!model.nodes.find(n=>n.id==='class-presentation').operations.join(' ').includes('complete()'));
+  assert.ok(!model.edges.some(e=>e.id==='component-local-callback'||e.id==='sequence-impact'));
+  const rendered=await render(model);
+  assert.ok(!rendered.svg.class.includes('complete()'));
+});
+
+test('a retained completion callback cannot advertise its removed destination method', async t => {
+  const f=await fixture(); t.after(f.cleanup);
+  await f.put('game/public/app.js', 'export class ArenaClient { request() {} mutate() {} accept() {} create() {} join() {} resume() {} listen() {} } export function paintState() {} export function present() {} const battleWorld={}; battleWorld.onComplete=event=>{presentation.complete(event.id);paintState();};');
+  await f.put('game/public/battle-contract.js', 'export class BattleEvents { consume() {} reset() {} } export class BattlePresentation { consume() {} view() {} reset() {} get busy() {} }');
+  const snapshot=await scan(f.root), model=buildModel(snapshot);
+  assert.equal(snapshot.source.get('game/public/app.js').presentationCallbacks.completeOnComplete,true,'callback remains in parsed app source');
+  assert.ok(!model.nodes.find(n=>n.id==='class-presentation').operations.join(' ').includes('complete()'));
+  assert.ok(!model.edges.some(e=>e.id==='component-local-callback'||e.id==='sequence-impact'),'all views omit the missing destination consistently');
+  const rendered=await render(model);
+  for(const format of ['svg','drawio'])for(const id of ['component','sequence','class'])assert.ok(!rendered[format][id].includes('complete()'),format+' '+id);
+});
+
+test('assembled interfaces share a centre and class multiplicities do not obscure their connectors', async () => {
+  const model=buildModel(await scan(root));
+  const component=umlScene(model,model.views.find(v=>v.id==='component'));
+  for(const name of ['commands','snapshots','rules']) {
+    const prefix='component-'+name;
+    const ball=component.shapes.find(s=>s.id===prefix+'-provided');
+    const socket=component.shapes.find(s=>s.id===prefix+'-required-port');
+    assert.equal(ball.x+ball.width/2,socket.x+socket.width/2);
+    assert.equal(ball.y+ball.height/2,socket.y+socket.height/2);
+  }
+  const scene=umlScene(model,model.views.find(v=>v.id==='class'));
+  assert.equal(scene.shapes.find(s=>s.id==='class-arena-name').text,'Arena');
+  assert.equal(scene.shapes.find(s=>s.id==='class-room-name').text,'«record» Room');
+  const relation=scene.shapes.find(s=>s.id==='class-presentation-events');
+  const multiplicity=scene.shapes.find(s=>s.id==='class-presentation-events-to');
+  assert.ok(multiplicity.y > Math.max(...relation.points.map(p=>p[1])), 'diagonal composition label sits below, not on its line');
+  for(const shape of scene.shapes.filter(s=>s.type!=='line')) {
+    assert.ok(shape.x>=0 && shape.y>=0 && shape.x+shape.width<=scene.width && shape.y+shape.height<=scene.height,shape.id);
+  }
+});
+
+test('Graphviz editable edges retain boundary ports and sub-grid layout precision', async () => {
+  const rendered=await render(buildModel(await scan(root)));
+  for (const id of ['overview','game','usage']) {
+    const xml=rendered.drawio[id];
+    const edges=[...xml.matchAll(/<mxCell[^>]*edge="1"[^>]*>/g)].map(m=>m[0]);
+    assert.ok(edges.length,id);
+    for(const edge of edges) for(const attribute of ['exitX=','exitY=','entryX=','entryY=','exitPerimeter=0;','entryPerimeter=0;']) assert.ok(edge.includes(attribute),id+': '+attribute);
+    assert.match(xml, /<mxGeometry x="[0-9]+[.][0-9]+"/,id+' retains unsnapped Graphviz geometry');
+  }
+});
+
+
+test('sequence self-call loops end before the following message label begins', async () => {
+  const model=buildModel(await scan(root)), view=model.views.find(v=>v.id==='sequence');
+  const scene=umlScene(model,view), messages=model.edges.filter(e=>view.edges.includes(e.id));
+  for(let i=0;i<messages.length-1;i++) {
+    const current=messages[i], next=messages[i+1];
+    if(current.source!==current.target) continue;
+    const loop=scene.shapes.find(s=>s.id===current.id);
+    const labels=scene.shapes.filter(s=>s.id.startsWith(next.id+'-label-'));
+    assert.ok(labels.length);
+    assert.ok(Math.max(...loop.points.map(p=>p[1])) < Math.min(...labels.map(s=>s.y)), current.id+' / '+next.id);
+  }
+  assert.ok(view.uml.lifelineEnd>messages.at(-1).y+25);
+  assert.ok(view.uml.noteY>view.uml.lifelineEnd);
 });

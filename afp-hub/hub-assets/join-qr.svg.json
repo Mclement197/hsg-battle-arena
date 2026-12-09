@@ -1,0 +1,8 @@
+{
+  "payload": "https://afp.mclement.ch/",
+  "generator": "qrcode 1.5.4 (MIT), existing host installation",
+  "errorCorrectionLevel": "M",
+  "quietZoneModules": 4,
+  "created": "2026-12-07",
+  "note": "Static local asset; no QR service, tracking or runtime dependency."
+}

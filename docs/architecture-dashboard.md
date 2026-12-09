@@ -5,7 +5,7 @@ A standalone local app in [architecture-dashboard/](../architecture-dashboard/RE
 ## Boundaries and flows
 
 - **Repository:** [proposal](project-proposal.md) and [working rules](../AGENTS.md), [game](../game/package.json), [usage dashboard](../usage-dashboard/package.json), and this new explorer. Containment arrows are not runtime dependencies. Working-tree sources, including uncommitted implementations, are authoritative for extraction; proposal prose is not implementation evidence.
-- **Battle game:** [phone/presenter UI](../game/public/app.js) → [HTTP/bearer boundary](../game/src/server.mjs) → [authoritative Arena rules](../game/src/engine.mjs): create/join teams, host start, replace votes until cutoff, resolve random ties/no-vote defense, move/HP effects, alternating team or victory, and state snapshots back to UI. Source evidence also describes reset and reconnect. No database or usage-dashboard integration is inferred.
+- **Battle game:** [phone/presenter UI](../game/public/app.js) → [HTTP/bearer boundary](../game/src/server.mjs) → [authoritative Arena rules](../game/src/engine.mjs): create/join teams, host start, replace votes until cutoff, resolve random top-vote ties/random available no-vote fallback, move/HP effects, alternating team or victory, and state snapshots back to UI. Source evidence also describes reset and reconnect. No database or usage-dashboard integration is inferred.
 - **Usage dashboard:** [read-only UI](../usage-dashboard/public/app.js) → [public projection](../usage-dashboard/src/handler.mjs) → [shared installation-reporting source](../usage-dashboard/src/live-usage.mjs) and [owned CLI reader](../usage-dashboard/src/process-reader.mjs). [Collector](../usage-dashboard/src/collect.mjs) writes sanitized backups; [installation accounting](../usage-dashboard/src/installation-usage.mjs) interprets aggregates. [Active agents](../usage-dashboard/src/active-agents.mjs) is a separate observation; [optional skill observer](../usage-dashboard/plugin/observer.mjs) supplies prospective evidence, not a claim of activation. Private data is **not read** by the explorer.
 
 ## Explorer implementation
@@ -30,7 +30,7 @@ A standalone local app in [architecture-dashboard/](../architecture-dashboard/RE
 
 See [local commands](../architecture-dashboard/README.md#run). npm start prints the actual local URL; npm start -- PORT selects a fixed port. Download any page or all pages as editable draw.io XML, and open locally in diagrams.net desktop. Manual diagram edits must go into a separate copy: automatic regeneration does not preserve layout customizations. Generated disk outputs are ignored; source templates, vendored license/tooling, lockfile and tests are reviewable code.
 
-## Verification status
+## Historical verification status (initial implementation)
 
 13 targeted tests pass: AST-backed extraction and inference guards, exact local import provenance, no raw literal publication, numeric-only rule extraction, private-path exclusions, symlink/traversal containment, scan size/count limits, local Host/origin/method/path handling, native draw.io validity/provenance, actual automatic edit/add/delete diagram regeneration, stale recovery and frontend wiring.
 
@@ -78,3 +78,34 @@ No game functionality/audio, requirements-dashboard scaffolding, infrastructure 
 ### Reproducible checkout distinction
 
 Committed gameplay has BattlePresentation.complete, not impact. The deployed working checkout additionally has impact and a matching onPresent call. The scanner checks the named class method and narrowly extracts fixed booleans from parsed battleWorld callback assignments, never callback text or literals. The class operations, component callback label and sequence message/provenance follow that evidence; tests cover both variants and an unhooked method. No gameplay source is merged to obtain diagram consistency.
+
+
+## Six-view source and notation audit — 2026-12-07
+
+Audited the isolated release checkout against actual definitions and compared relevant live game/usage source read-only. Engine, HTTP server, bot policy and live usage reader match; live browser presentation additionally has the verified impact/onPresent path. The existing evidence guards select complete/onComplete in this release and impact/onPresent when those parsed definitions and hooks exist. No game source, runtime reporting data or private configuration was imported or changed.
+
+Corrections from the previous diagrams:
+
+- **Overview / explanations:** all six views now provide the same five concise teaching points, including scope and limitations. Overview arrows mean containment, not runtime coupling.
+- **Game:** the move-resolution edge no longer implies every mode waits 15 seconds. Group cutoff uses extracted turnMs; Friend/Bot direct acceptance closes the deadline now, and subsequent advance resolves. Start countdown, random no-vote/tie behavior and configured fighter stats were checked against Arena.start/vote/advance/openTurn and the existing injected-clock tests.
+- **Usage:** the former direct collector-to-live fallback arrow conflated a stored backup with a call. An explicit conceptual backup now receives collect.run writes and supplies seed/fallback data to createLiveUsageSource; top-level server composition selects direct backup reads for scoped modes. Installation skill projection is shown separately, used by live and collected installation reports. Active agents share the bounded reporting reader; observation is not token attribution. Optional successful skill-document reads do not prove skill execution or observer activation. Scoped detail and Graft internals remain omitted.
+- **Component:** the required socket and provided circle now share a centre (assembled interface), rather than appearing as disconnected ports. Bot policy's actual fighterStats dependency is included. Unverified presentation callback edges are omitted rather than presented as a known call.
+- **Sequence:** advance returns a changed flag; the HTTP server then schedules broadcast. The old return label incorrectly combined that return with a server action. Separate return/self-call messages now preserve this ownership; a separate snapshot call/return also avoids suggesting play returns state. Sequence rows leave room for wrapped labels and self-call loops instead of overlapping the next label. Time is not to scale; HTTP/SSE arrival order is not guaranteed, older revisions are rejected by ArenaClient.accept, and transport/rate-limit failures outside the selected gameplay path are omitted.
+- **Class:** ordinary JS classes use plain class names, not a fabricated «class» stereotype; «record» remains an explicitly authored conceptual shape. Selected operations disappear when their actual qualified definition is removed, without shrinking the reserved layout. BattleEvents target multiplicities are separated from the diagonal connector and from each other. Existing alternative-owner constraints, conceptual record fields and default capacity limits are retained.
+
+Original-view runtime-flow provenance now links relevant parsed definitions (the scoped backup choice is top-level server composition); containment still links source manifests. Original relationship IDs use endpoint pairs, so omitting a previous edge no longer renumbers survivors. Authored behavior is still not a formal proof of function bodies.
+
+Native Graphviz exports preserve sub-grid node positions and boundary ports instead of snapping nodes to 10 px and reconnecting to centres; this reduces SVG/native route drift. The existing Graphviz/Acorn/vendor renderer and all scanner/metadata-only/security boundaries are unchanged. Native editing still does not automatically reflow free labels or intermediate waypoints after arbitrary rearrangement.
+
+Verification at this audit: targeted model/UML tests and the full architecture suite passed (62 tests in the integrated worktree at that point). Native validation reports zero errors; overview, game, usage, class and sequence have zero warnings. Component retains only the 17 already documented intentional component-icon/external-port warnings. SVG/native equivalence tests cover all UML primitives. Additional regressions cover shared interface centres, ownership-label geometry, removed methods/unhooked callbacks, scope-specific usage wiring, exact provenance and stable surviving edge IDs. Browser screenshot sign-off belongs to the separate integration/QA pass, not these structural checks.
+
+
+### Final local integration verification · 2026-12-07
+
+- Integrated suite: **65/65**. Independent review found one regeneration edge case: a retained onComplete hook could advertise a deleted BattlePresentation.complete destination. The new regression failed before the guard and passes after; component, sequence and class now agree.
+- Graph browser verifier: **34/34** across five widths, all six views, true intrinsic 100/125/200% sizing, local diagram scrolling, source disclosure, navigation, metadata-only links, exports and local regeneration. The explanation layout now separates the concise reading guide from optional full-width source evidence.
+- Screenshot inspection covered all six full exported SVGs and desktop/mobile pages. Graphviz SVG dimensions use points; full-export screenshots use actual browser-decoded bounds, not point numbers treated as pixels. After the guard fix, all six SVGs regenerated against the same source matched the inspected exports byte for byte.
+- Infrastructure verifier: **10/10** across five widths, including selected details during breakpoint changes. Phone details now flow below the scene, leaving all twelve labels visible; focus moves to the opened title and returns to the opener on close. Desktop retains its anchored panel. Six faulty silhouettes were rebuilt in Blender; see [infrastructure audit](infrastructure-dashboard.md).
+- Native exports have zero structural errors; five views are warning-free and component retains exactly the 17 documented intentional warnings. Editable-scene equivalence passes. Native graphical-editor interaction, physical-device testing and public deployment remain unverified.
+
+Changes are isolated in a local review checkout. No live source integration, commit, push, service restart or deployment was performed in this audit. Existing unrelated working-tree edits are preserved. Publication requires a separately authorized scoped integration and public check.

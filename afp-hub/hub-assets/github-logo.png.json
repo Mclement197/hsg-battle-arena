@@ -1,0 +1,7 @@
+{
+  "source": "/home/mathis/.openclaw/workspace/afp-hub/hub-assets/github-logo.png",
+  "sha256": "c63038f3b49d2b50ad0d1dbae8c9c0c0cda4579448ef927bb15d5c0011b3b55a",
+  "description": "Original user-supplied GitHub logo, byte-identical; SVG eyes remain a separate interactive overlay.",
+  "reusedAt": "2026-12-01",
+  "transformation": "none"
+}

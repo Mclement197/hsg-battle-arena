@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { symlink, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { allowed, scan, buildModel, readContained, LIMITS } from '../src/model.mjs';
 import { fixture, engine } from './fixture.mjs';
 
@@ -59,8 +60,47 @@ test('hash revisions detect content, addition, deletion and preserve stable sema
   const after = await scan(f.root);
   assert.notEqual(after.revision, before.revision);
   const m = buildModel(after);
-  assert.equal(m.rules.turnMs,5000); assert.ok(m.edges.find(e=>e.label==='cutoff: 5000 ms'));
+  assert.equal(m.rules.turnMs,5000); assert.ok(m.edges.find(e=>e.label==='group cutoff: 5000 ms / direct: now'));
   assert.deepEqual(m.nodes.map(n=>n.id),buildModel(before).nodes.map(n=>n.id));
   await f.put('game/src/new-feature.mjs', 'export function feature() {}');
   assert.notEqual((await scan(f.root)).revision,after.revision);
+});
+
+test('all six views teach their scope; actual reporting wiring distinguishes backups and optional observations', async () => {
+  const snapshot = await scan(fileURLToPath(new URL('../../', import.meta.url)));
+  const model = buildModel(snapshot);
+  for (const view of model.views) {
+    assert.equal(view.explanation.length, 5, view.id);
+    assert.deepEqual(view.explanation.map(p => p.title), ['What it shows','Lecture concept','Why it matters','Source evidence','Trade-off']);
+  }
+  const usage = model.views.find(v => v.id === 'usage');
+  const edges = model.edges.filter(e => usage.edges.includes(e.id));
+  assert.equal(usage.nodes.length, 10);
+  const link = (a,b) => edges.find(e => e.source === a && e.target === b);
+  assert.ok(link('u-collect','u-backup'));
+  assert.match(link('u-backup','u-live').label, /fallback data/);
+  assert.ok(link('u-http','u-backup'));
+  assert.ok(link('u-live','u-skills') && link('u-sanitize','u-skills'));
+  assert.ok(link('u-skills','u-observer'));
+  assert.ok(link('u-agent','u-cli'));
+  assert.ok(!link('u-collect','u-live'), 'backup is an artifact, not a direct collector/live call');
+  assert.match(model.nodes.find(n=>n.id==='u-observer').properties.description, /not proof of skill execution/);
+  for (const edge of model.edges.filter(e => !e.id.startsWith('overview-'))) {
+    const file = snapshot.source.get(edge.provenance.path);
+    assert.ok(file && !file.parseError, edge.id);
+    // The scoped source is top-level server composition; all other arrows link definitions.
+    if (edge.source === 'u-http' && edge.target === 'u-backup') assert.equal(edge.provenance.path,'usage-dashboard/src/server.mjs');
+    else assert.ok(file.symbols.some(s => s.line === edge.provenance.line), edge.id);
+  }
+  assert.equal(allowed('usage-dashboard/src/snapshot-budget.mjs'), false, 'no scanner-policy relaxation for backup documentation');
+});
+
+test('omitting an earlier relationship does not renumber surviving provenance identities', async t => {
+  const f=await fixture(); t.after(f.cleanup);
+  const before=buildModel(await scan(f.root));
+  await f.put('game/public/app.js','export class ArenaClient { mutate() {} listen() {} } export function paintState() {} export function present() {}');
+  const after=buildModel(await scan(f.root));
+  const edges=m=>m.edges.filter(e=>e.id.startsWith('game-edge-'));
+  assert.equal(edges(after).length,edges(before).length-1);
+  for(const edge of edges(after)) assert.equal(edge.id,edges(before).find(e=>e.source===edge.source&&e.target===edge.target).id);
 });

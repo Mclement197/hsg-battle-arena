@@ -18,14 +18,29 @@ test('UI uses existing IDs, local artifacts, accessible alternatives and automat
   assert.ok(!/innerHTML|eval\(|location.reload|https?:\/\//.test(js));
 });
 
-test('every owned dashboard shell exposes the same accessible header Home link', async () => {
+function homeNavigationLinks(html) {
+  // Usage's approved top-left Home is in the sidebar; other shells use headers.
+  // Exclude the intentional noscript fallback from primary navigation checks.
+  const landmarks = [...html.matchAll(/<(header|aside)\b[^>]*>[\s\S]*?<\/\1>/g)];
+  return landmarks.flatMap(([markup]) => [...markup.matchAll(/<a\b[^>]*class="[^"]*\bdashboard-home\b[^"]*"[^>]*href="https:\/\/afp\.mclement\.ch\/"[^>]*aria-label="Home — AFP project hub"[^>]*>[\s\S]*?<\/a>/g)].map(([link]) => link));
+}
+
+test('every owned dashboard shell exposes the same accessible Home navigation', async () => {
   for (const file of ['../public/index.html', '../public/infrastructure.html', '../../usage-dashboard/public/index.html', '../../security-dashboard/public/index.html']) {
     const html = await readFile(new URL(file, import.meta.url), 'utf8');
-    const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0];
-    assert.match(header, /<a\b[^>]*class="[^"]*dashboard-home[^"]*"[^>]*href="https:\/\/afp\.mclement\.ch\/"[^>]*aria-label="Home — AFP project hub"[^>]*>Home<\/a>/, file);
+    const links = homeNavigationLinks(html);
+    assert.equal(links.length, 1, file + ' has one primary Home link');
+    assert.equal(links[0].replace(/<[^>]+>/g, '').trim(), 'Home', file + ' visible label');
   }
 });
 
+test('Home navigation accepts a sidebar icon but rejects missing, wrong and duplicate primary links', () => {
+  const link = '<a class="dashboard-home" href="https://afp.mclement.ch/" aria-label="Home — AFP project hub"><svg aria-hidden="true"><path d="M0 0"/></svg><span>Home</span></a>';
+  assert.equal(homeNavigationLinks('<aside>'+link+'</aside><noscript>'+link+'</noscript>').length, 1);
+  assert.equal(homeNavigationLinks('<header>'+link+'</header>').length, 1);
+  for (const html of ['<header></header><noscript>'+link+'</noscript>', '<aside>'+link.replace('https://afp.mclement.ch/', '/usage')+'</aside>', '<aside>'+link.replace('Home — AFP project hub', 'Other page')+'</aside>']) assert.equal(homeNavigationLinks(html).length, 0);
+  assert.equal(homeNavigationLinks('<header>'+link+'</header><aside>'+link+'</aside>').length, 2);
+});
 
 test('six view navigation, evidence, inventory, exports and keyboard scaling stay wired', async () => {
   const html = await readFile(new URL('../public/index.html',import.meta.url),'utf8');

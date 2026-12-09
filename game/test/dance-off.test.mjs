@@ -16,7 +16,7 @@ function fixture(options = {}) {
   return { cue, played, state, stops: () => stops, accept: (...results) => cue({ ...state, lastResult: results.at(-1), recentResults: results }) };
 }
 
-test('Approved Festival Techno with Puck voice is reproducible 2.2 second PCM with activity through approach, knees and return', async () => {
+test('Approved Nightclub Techno with Puck voice is reproducible 2.2 second PCM with activity through approach, knees and return', async () => {
   const wav = await readFile(new URL('../public/assets/audio/trischli-warrior-attack.wav', import.meta.url));
   assert.deepEqual(wav, buildNamedSound('trischli-warrior', 'attack'));
   assert.deepEqual(wav, buildNamedSound('trischli-warrior', 'attack'));

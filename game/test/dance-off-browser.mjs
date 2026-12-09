@@ -177,7 +177,13 @@ try{
       // Cancel only the harness's next world RAF, not browser RAF/audio/SSE.
       // This prevents expensive raster from concealing an early explicit stop.
       cancelAnimationFrame(w.raf);w.onPresent=original;
-      if(boundary==='natural')w.animate(e.startedAt+e.ability.duration+1);
+      if(boundary==='natural'){
+       // Test-only clock acceleration through the CURRENT KO + celebration states.
+       // One ability-end animate no longer completes a lethal event after Siuu integration.
+       w.animate(e.startedAt+e.ability.duration+1);
+       if(e.koStartedAt){w.animate(e.koStartedAt+2001);w.animate(e.koStartedAt+2002);}
+       if(e.celebrationStartedAt){w.animate(e.celebrationStartedAt+5001);w.animate(e.celebrationStartedAt+5002);}
+      }
       if(boundary==='mute')document.querySelector('#mute').click();
       if(boundary==='suspend')syncProbe.context.suspend();
       if(boundary==='hidden'){Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));}
@@ -191,7 +197,7 @@ try{
     if(boundary==='reset')await page.waitForFunction(()=>syncProbe.world.state?.phase==='lobby');
     if(boundary==='natural')await page.waitForFunction(()=>document.body.dataset.screen==='victory');
     else await page.waitForFunction(()=>syncProbe.starts.some(s=>s.key==='trischli-warrior:attack'&&s.stoppedAt!==undefined),undefined,{timeout:2000}).catch(async error=>{throw new Error(boundary+' active stop missing: '+JSON.stringify(await page.evaluate(()=>({starts:syncProbe.starts,fast:syncProbe.fastBoundary,done:syncProbe.fastDone,screen:document.body.dataset.screen,muted:document.querySelector('#mute').dataset.audioState}))),{cause:error});});
-    if(boundary==='natural')await page.waitForFunction(()=>syncProbe.starts.filter(s=>s.key?.startsWith('trischli-warrior:attack')).every(s=>s.endedAt!==undefined));
+    if(boundary==='natural'){await page.waitForFunction(()=>syncProbe.starts.filter(s=>s.key?.startsWith('trischli-warrior:attack')).every(s=>s.endedAt!==undefined));await page.waitForFunction(()=>syncProbe.starts.some(s=>s.duration>5&&s.duration<6&&!s.loop));}
     const proof=await page.evaluate(()=>({starts:syncProbe.starts,events:syncProbe.events,frame:syncProbe.fastFrame,fastAt:syncProbe.fastAt,after:syncProbe.fastAfter,at:syncProbe.context.currentTime}));
     const source=proof.starts.find(s=>s.key==='trischli-warrior:attack'),remainingMs=(source.duration-source.offset)*1000;
     const evidence={device,label:'FAST emitted tail '+boundary,remainingMs,proof,passed:false};recovery.push(evidence);

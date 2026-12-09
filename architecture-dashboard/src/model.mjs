@@ -122,7 +122,7 @@ const titles = { overview: 'Repository overview', game: 'Game: participation & b
 export function buildModel(snapshot) {
   const { source, files } = snapshot;
   const nodes = [], edges = [], views = [];
-  function view(id, summary) { const v = { id, name: titles[id], summary, nodes: [], edges: [] }; views.push(v); return v; }
+  function view(id, summary, points = []) { const v = { id, name: titles[id], summary, nodes: [], edges: [], explanation: points.map(([title, text]) => ({ title, text })) }; views.push(v); return v; }
   function node(v, id, label, sourcePath, description, symbol) {
     const f = source.get(sourcePath);
     const evidence = symbol ? f?.symbols.find(s => s.name === symbol) : f && { line: 1 };
@@ -130,15 +130,29 @@ export function buildModel(snapshot) {
     const n = { id, label, kind: 'module', width: 190, height: 64, properties: { evidence: 'inferred', description, view: v.id }, provenance: { path: sourcePath, line: evidence.line }, style: 'rounded=1;whiteSpace=wrap;html=0;fillColor=#edf4f3;strokeColor=#29786c;fontColor=#17312d;fontSize=13;' };
     nodes.push(n); v.nodes.push(id); return id;
   }
-  function edge(v, from, to, label, sourcePath, extracted = false) {
-    if (!from || !to) return;
-    const e = { id: v.id + '-edge-' + v.edges.length, source: from, target: to, label, kind: extracted ? 'import' : 'flow', properties: { evidence: extracted ? 'extracted' : 'inferred' }, provenance: { path: sourcePath, line: 1 }, style: 'endArrow=classic;html=0;rounded=0;fontColor=#17312d;strokeColor=#46665f;' };
+  function edge(v, from, to, label, sourcePath, symbol) {
+    const file = source.get(sourcePath);
+    const evidence = symbol ? file?.symbols.find(s => s.name === symbol || s.qualifiedName === symbol) : file && { line: 1 };
+    if (!from || !to || !evidence || file.parseError) return;
+    const e = { id: v.id + '-edge-' + from + '-' + to, source: from, target: to, label, kind: 'flow', properties: { evidence: 'inferred' }, provenance: { path: sourcePath, line: evidence.line }, style: 'endArrow=classic;html=0;rounded=0;fontColor=#17312d;strokeColor=#46665f;' };
     edges.push(e); v.edges.push(e.id);
   }
-  const overview = view('overview', 'Independent products in one checkout. Repository containment is not a runtime connection. Views describe current working-tree source, not deployment status or proposal completion.');
+  const overview = view('overview', 'Independent products in one checkout. Repository containment is not a runtime connection. Views describe current working-tree source, not deployment status or proposal completion.', [
+    ['What it shows', 'Repository containment: project intent, the battle game, the independent usage utility and this explorer.'],
+    ['Lecture concept', 'A repository boundary is not a runtime boundary. Contains arrows group source; they are not HTTP calls or data transfers.'],
+    ['Why it matters', 'Usage reporting does not drive game state. Sharing a checkout does not create an integration.'],
+    ['Source evidence', 'Repository rules, proposal and each product package manifest establish source presence, not operational status.'],
+    ['Trade-off', 'Deliberately coarse inventory: follow the game, usage and UML views for selected responsibilities. No deployment or health is inferred.']
+  ]);
   const repo = node(overview, 'repo', 'HSG Battle Arena repository', 'AGENTS.md', 'Working agreements and source checkout.');
   for (const [id, label, p, description] of [['proposal', 'Proposal & project docs', 'docs/project-proposal.md', 'Desired classroom experience; not proof of shipped features.'], ['game-product', 'Classroom battle game', 'game/package.json', 'Browser participation and authoritative in-memory battle backend.'], ['usage-product', 'AI usage dashboard', 'usage-dashboard/package.json', 'Separate reporting utility; does not drive or consume game state.'], ['architecture-product', 'Architecture explorer', 'architecture-dashboard/package.json', 'This local source scanner and offline diagram viewer; never reads runtime telemetry.']]) edge(overview, repo, node(overview, id, label, p, description), 'contains', p);
-  const game = view('game', 'Friend 1v1, Bot 1v1 and group voting share authoritative HTTP/SSE rules. Legacy online is group voting. Authored source interpretation, not a call trace or deployment claim.');
+  const game = view('game', 'Friend 1v1, Bot 1v1 and group voting share authoritative HTTP/SSE rules. Legacy online is group voting. Authored source interpretation, not a call trace or deployment claim.', [
+    ['What it shows', 'Create a mode-specific room, start the countdown, validate intent, resolve a turn, then publish a viewer snapshot.'],
+    ['Lecture concept', 'An authoritative state machine separates transport, validation and resolution. Loop arrows describe progress, not a synchronous call stack.'],
+    ['Why it matters', 'Phones choose moves, not damage. Group votes can change; Friend/Bot direct moves close the deadline and wait for advance().'],
+    ['Source evidence', 'ArenaClient; createGameServer; Arena.join/start/vote/advance/openTurn and snapshot. Numeric RULES below are extracted, not universal fighter stats.'],
+    ['Trade-off', 'Selected battle lifecycle only: settings, reactions, expiry and reconnect details are omitted. Rooms are in memory; presentation never stops the next-turn server clock.']
+  ]);
   game.modes = GAME_MODES;
   game.rulesNote = 'Extracted RULES attack/heal/special are legacy fallback values; named fighters use fighterStats(characterId).';
   const engine = source.get('game/src/engine.mjs');
@@ -154,8 +168,8 @@ export function buildModel(snapshot) {
     ['g-state', 'SSE state → UI effects', 'game/src/server.mjs', 'Full snapshots coalesced by server; reconnect gets current state, not historical replay.', 'createGameServer']
   ];
   const gs = gameSpecs.map(s => node(game, ...s));
-  edge(game, gs[0], gs[1], 'JSON commands', 'game/public/app.js');
-  edge(game, gs[1], gs[2], 'mode at creation', 'game/src/server.mjs');
+  edge(game, gs[0], gs[1], 'JSON commands', 'game/public/app.js', 'ArenaClient.request');
+  edge(game, gs[1], gs[2], 'mode at creation', 'game/src/server.mjs', 'createGameServer');
   const modeSpecs = [
     ['g-friend', 'Friend 1v1', 'game/src/engine.mjs', GAME_MODES[0].detail, 'enableFriend'],
     ['g-bot', 'Bot 1v1 · difficulty', 'game/src/engine.mjs', GAME_MODES[1].detail, 'enableBot'],
@@ -163,27 +177,49 @@ export function buildModel(snapshot) {
   ];
   for (const spec of modeSpecs) {
     const m = node(game, ...spec);
-    edge(game, gs[2], m, spec[1], spec[2]);
-    edge(game, m, gs[3], 'host start', spec[2]);
+    edge(game, gs[2], m, spec[1], spec[2], spec[4]);
+    edge(game, m, gs[3], 'host start', spec[2], 'start');
   }
-  edge(game, gs[3], gs[4], 'after countdown', 'game/src/engine.mjs');
-  edge(game, gs[4], gs[5], Number.isFinite(turn) ? 'cutoff: ' + turn + ' ms' : 'server cutoff', 'game/src/engine.mjs');
-  edge(game, gs[5], gs[6], 'apply result', 'game/src/engine.mjs');
-  edge(game, gs[6], gs[4], 'next turn (unless finished)', 'game/src/engine.mjs');
-  edge(game, gs[6], gs[7], 'publish', 'game/src/server.mjs');
-  edge(game, gs[7], gs[0], 'state snapshot', 'game/src/server.mjs');
-  const usage = view('usage', 'Reporting architecture only. Private Gateway configuration, snapshots, observations, transcripts and live health are not read by this explorer.');
+  edge(game, gs[3], gs[4], 'after countdown', 'game/src/engine.mjs', 'advance');
+  edge(game, gs[4], gs[5], Number.isFinite(turn) ? 'group cutoff: ' + turn + ' ms / direct: now' : 'group cutoff / direct: now', 'game/src/engine.mjs', 'vote');
+  edge(game, gs[5], gs[6], 'apply result', 'game/src/engine.mjs', 'advance');
+  edge(game, gs[6], gs[4], 'next turn (unless finished)', 'game/src/engine.mjs', 'openTurn');
+  edge(game, gs[6], gs[7], 'publish', 'game/src/server.mjs', 'broadcast');
+  edge(game, gs[7], gs[0], 'state snapshot', 'game/src/server.mjs', 'sendState');
+  const usage = view('usage', 'Reporting architecture only. Installation mode reads aggregates on demand; scoped modes serve a collector backup. The explorer reads neither private reporting data nor live health.', [
+    ['What it shows', 'Public UI/API, on-demand installation reporting, collector backups and separate active-agent/optional skill observations. Arrows name requests, reads, writes or evidence flow.'],
+    ['Lecture concept', 'Projection is a trust boundary: publicSnapshot admits fields before publication. A backup is a fallback input, not a live reader or a second writer.'],
+    ['Why it matters', 'Installation totals, optional detail, active agents and successful skill-document reads have different coverage and clocks; none proves another.'],
+    ['Source evidence', 'handler.handle/publicSnapshot; live-usage.createLiveUsageSource; collect.run/collectSnapshot; installation-usage.collectInstallation; active-agents.createActiveAgentsSource; optional observer and installation-skills reader.'],
+    ['Trade-off', 'Source wiring does not establish configured scope or observer activation. CLI work is bounded; retained data can be stale. Graft viewer internals and scoped detail pipelines are omitted; no runtime files are opened by the explorer.']
+  ]);
   const us = [
-    ['u-ui', 'Overview · Models · Agents / Skills · Activity', 'usage-dashboard/public/app.js', 'Read-only UI routes and filters. Browser polls sanitized usage and active-agent APIs.'],
-    ['u-http', 'Allowlisted HTTP projection', 'usage-dashboard/src/handler.mjs', 'PublicSnapshot validates and projects public fields; private reporting state is not served.', 'handle'],
-    ['u-live', 'Shared reporting reader', 'usage-dashboard/src/live-usage.mjs', 'Installation aggregates are read on demand; shared reads, bounded retries and seed fallback.', 'createLiveUsageSource'],
-    ['u-cli', 'Bounded CLI process reader', 'usage-dashboard/src/process-reader.mjs', 'Read-only Gateway reporting via owned, serialized CLI children.', 'executeUntilClosed'],
-    ['u-collect', 'Collector → sanitized backup', 'usage-dashboard/src/collect.mjs', 'Collects supported reporting APIs; sole persistent snapshot writer. Optional scoped detail differs from installation mode.', 'collectSnapshot'],
-    ['u-sanitize', 'Accounting & public details', 'usage-dashboard/src/installation-usage.mjs', 'Maps supported installation totals; optional detail has independent coverage and clocks.', 'collectInstallation'],
-    ['u-agent', 'Active-agent observation', 'usage-dashboard/src/active-agents.mjs', 'Separate active-agent source, not an attribution of installation tokens.', 'createActiveAgentsSource'],
-    ['u-observer', 'Optional skill observer', 'usage-dashboard/plugin/observer.mjs', 'Prospective successful named instruction-read evidence. Source existence does NOT mean observer is enabled.', 'createObserver']
+    ['u-ui', 'Overview · Models · Agents / Skills · Activity', 'usage-dashboard/public/app.js', 'Read-only reporting UI routes and filters. Browser polls sanitized usage and active-agent APIs; the separate Graft viewer refresh is outside this view.'],
+    ['u-http', 'Allowlisted HTTP projection', 'usage-dashboard/src/handler.mjs', 'publicSnapshot validates and projects public fields; private reporting state is not served.', 'handle'],
+    ['u-live', 'On-demand installation reader', 'usage-dashboard/src/live-usage.mjs', 'Installation mode only: shared process-wide aggregate reads, bounded retries and validated backup fallback. Scoped modes instead read the backup directly.', 'createLiveUsageSource'],
+    ['u-cli', 'Bounded CLI process reader', 'usage-dashboard/src/process-reader.mjs', 'Owned read-only Gateway CLI children. Live usage and active agents share a serialized reader; collector runs have their own bounded process calls.', 'executeUntilClosed'],
+    ['u-collect', 'Collector / backup writer', 'usage-dashboard/src/collect.mjs', 'collectSnapshot builds reporting records; run atomically writes the size-bounded backup. HTTP applies the separate publicSnapshot projection. Live usage never writes it. Scoped collection is separate from installation mode.', 'collectSnapshot'],
+    ['u-sanitize', 'Installation accounting', 'usage-dashboard/src/installation-usage.mjs', 'installationSnapshot maps usage.cost totals. collectInstallation adds optional aggregate detail, catalog and skill observations; independent coverage and clocks remain explicit.', 'collectInstallation'],
+    ['u-agent', 'Active-agent observation', 'usage-dashboard/src/active-agents.mjs', 'Separate sessions.list observation, not attribution of installation tokens or proof that an agent is doing useful work.', 'createActiveAgentsSource'],
+    ['u-observer', 'Optional skill observer', 'usage-dashboard/plugin/observer.mjs', 'Prospective successful named instruction-read evidence, not proof of skill execution. Source presence does NOT establish activation.', 'createObserver'],
+    ['u-backup', 'Sanitized backup file', 'usage-dashboard/src/collect.mjs', 'Conceptual stored artifact, read through readSnapshotFile with size/type bounds. Collector run is the writer; installation uses it as seed/fallback and scoped modes as their source. No contents are read by this explorer.', 'run'],
+    ['u-skills', 'Installation skill projection', 'usage-dashboard/src/installation-skills.mjs', 'Opt-in readInstallationSkills validates observer policy, checkpoint and heartbeat, then projects retained counts with explicit gaps/freshness. No transcripts or raw tool results are published.', 'readInstallationSkills']
   ].map(s => node(usage, ...s));
-  for (const [a,b,label] of [[0,1,'polls public APIs'],[1,2,'usage source'],[2,3,'shared read'],[4,5,'collects totals'],[4,2,'validated backup fallback'],[1,6,'separate observation'],[7,4,'optional evidence']]) edge(usage, us[a],us[b],label,'usage-dashboard/src/server.mjs');
+  for (const [a,b,label,p,symbol] of [
+    [0,1,'polls usage / active APIs','handler','handle'],
+    [1,2,'installation scope','handler','handle'],
+    [1,8,'scoped modes: read backup','server',null],
+    [2,3,'shared serialized RPC','live-usage','createSharedGatewayReader'],
+    [2,5,'maps usage.cost totals','live-usage','createLiveUsageSource'],
+    [4,5,'installation collection','collect','collectSnapshot'],
+    [4,8,'atomic backup write','collect','run'],
+    [8,2,'seed / fallback data','live-usage','createLiveUsageSource'],
+    [1,6,'separate observation','handler','handle'],
+    [6,3,'sessions.list RPC','active-agents','createActiveAgentsSource'],
+    [9,7,'read optional ledger','installation-skills','readInstallationSkills'],
+    [2,9,'opt-in skill counts','live-usage','createLiveUsageSource'],
+    [5,9,'opt-in skill counts','installation-usage','collectInstallation']
+  ]) edge(usage,us[a],us[b],label,'usage-dashboard/src/'+p+'.mjs',symbol);
   const imports = files.flatMap(f => f.imports.filter(i => source.has(i.target)).map(i => ({ from: f.path, to: i.target, line: i.line, evidence: 'extracted' })));
   const model = { schema: 'drawio-skill/diagram-ir/v1', metadata: { title: 'HSG architecture', revision: snapshot.revision }, nodes, edges, views, files, imports, rules: engine?.rules || {}, coverage: { files: files.length, bytes: snapshot.bytes, limits: LIMITS, skipped: snapshot.skipped, policy: 'Allowlisted source only; no runtime state. Module imports and numeric rules are extracted with Acorn. Feature steps and flow arrows are authored inferences, not runtime verification.' } };
   addGameUml(snapshot, model);

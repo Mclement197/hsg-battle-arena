@@ -43,9 +43,29 @@ export async function rollbackPermissions(dataDir,applied,store) {
  if(!store){const owned=await openArtifacts(dataDir);try{await owned.preflight();return await rollbackPermissions(dataDir,applied,owned);}finally{await owned.close();}}
  const results=[];for(const item of [...applied].reverse())try{await changeMode(dataDir,item,true,store);results.push({path:item.path,status:'rolled-back'});}catch{results.push({path:item.path,status:'approval-required-concurrent-change'});}return results;
 }
+// Reviewed suite inventory: a positive count from an arbitrary or partial suite
+// is not evidence that the required verification suite ran.
+export const REQUIRED_TEST_FILES=[
+ 'attempts.test.mjs','backend-corrections.test.mjs','candidate.test.mjs','frontend-polish.test.mjs','frontend.test.mjs','handler.test.mjs',
+ 'model.test.mjs','remediate.test.mjs','reports.test.mjs','report-ui.test.mjs','review-hold.test.mjs',
+ 'review-regressions.test.mjs','runner.test.mjs','sast.test.mjs','scheduling.test.mjs','secrets.test.mjs',
+ 'temp-coverage.test.mjs','typography.test.mjs','workflow.test.mjs','workflow-ui.test.mjs'
+].sort();
 async function tests() {
- const files=(await fs.readdir(join(ROOT,'security-dashboard/test'))).filter(x=>x.endsWith('.test.mjs')).map(x=>'security-dashboard/test/'+x);
- const result=await command(process.execPath,['--test','--test-reporter=tap',...files],{timeout:90000});return {code:result.code,counts:parseTests(result.stdout)};
+ const discovered=(await fs.readdir(join(ROOT,'security-dashboard/test'))).filter(x=>x.endsWith('.test.mjs')).sort();
+ if(JSON.stringify(discovered)!==JSON.stringify(REQUIRED_TEST_FILES))return {code:-1,counts:null,inventory:{expected:REQUIRED_TEST_FILES,executed:discovered}};
+ const files=discovered.map(x=>'security-dashboard/test/'+x);
+ const result=await command(process.execPath,['--test','--test-reporter=tap',...files],{timeout:90000});return {code:result.code,counts:parseTests(result.stdout),inventory:{expected:REQUIRED_TEST_FILES,executed:discovered}};
+}
+export function validTestVerification(result) {
+ if(!result||result.code!==0||!Number.isInteger(result.code)||!result.counts||!result.inventory)return false;
+ const {passed,failed,skipped}=result.counts;
+ if(![passed,failed,skipped].every(n=>Number.isFinite(n)&&Number.isInteger(n)&&n>=0)||passed+failed+skipped<1||failed!==0||skipped!==0)return false;
+ const expected=[...REQUIRED_TEST_FILES].sort();
+ return Array.isArray(result.inventory.expected)&&Array.isArray(result.inventory.executed)&&
+ JSON.stringify([...result.inventory.expected].sort())===JSON.stringify(expected)&&
+ JSON.stringify([...result.inventory.executed].sort())===JSON.stringify(expected)&&
+ passed+failed+skipped>0;
 }
 const compact=s=>({runId:s.run?.id,status:s.run?.status,score:s.score?.value,confidence:s.score?.confidence,counts:s.counts});
 export async function remediate({dataDir=DATA,scanFn=scan,testFn=tests}={}) {
@@ -67,7 +87,7 @@ export async function remediate({dataDir=DATA,scanFn=scan,testFn=tests}={}) {
    try{report.tests=await testFn();}catch{report.tests={code:-1,counts:null};}
    try{report.after=compact(await scanFn({dataDir,lease}));}catch{report.after={status:'failed'};}
    const remaining=await permissionPlan(dataDir);
-   if(report.tests.code!==0||!report.tests.counts||report.tests.counts.failed!==0||report.after.status!=='complete'||remaining.length)throw new Error('Mandatory verification failed');
+   if(!validTestVerification(report.tests)||report.after.status!=='complete'||remaining.length)throw new Error('Mandatory verification failed');
    report.status=applied.length?'verified':'no-supported-fix';
   }catch(e){
    report.status='failed';report.failure=['Baseline scan degraded; remediation blocked','Mandatory verification failed','Remediation edit budget exceeded','Artifact inventory budget exceeded'].includes(e.message)?e.message:'Bounded remediation stopped; private operator review required';
@@ -80,5 +100,5 @@ export async function remediate({dataDir=DATA,scanFn=scan,testFn=tests}={}) {
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
  if(process.argv.length!==2)throw new Error('No flags supported; allowlist and attempt cap are fixed');
- const r=await remediate();console.log(JSON.stringify({id:r.id,status:r.status,before:r.before,after:r.after,edits:r.edits.length,approvalRequired:r.approvalRequired.length,rollback:r.rollback}));if(r.status==='failed')process.exitCode=2;
+ console.log(JSON.stringify({status:'HOLD',reason:'Independent review required; live remediation disabled'}));process.exitCode=2;
 }

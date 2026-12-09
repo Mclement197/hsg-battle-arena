@@ -1,0 +1,191 @@
+{
+  "verifiedAt": "2026-10-14T12:29:22.463Z",
+  "origin": "https://afp.mclement.ch",
+  "success": true,
+  "files": 82,
+  "liveCheckAdvanced": true,
+  "observations": [
+    {
+      "path": "/",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "location": null,
+      "sha256": "0453b807cd735a43f2244f9a0adfef5e92ab51cd0246300eb5b9218e6cf08782"
+    },
+    {
+      "path": "/usage",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "location": null,
+      "sha256": "b598e40cefd117d0bb90349adb090ab3d174f4de2ebee97461818bcc2bc7ad38"
+    },
+    {
+      "path": "/openclaw/",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "location": null,
+      "sha256": "68024155a2147f09724cbf279d5d68d54d2972803d3a47b286fea5aa5c93f0c0"
+    },
+    {
+      "path": "/game/",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "location": null,
+      "sha256": "1f363fae40a8cadee515551827acc70e4bab6ab22ffccc7e77da01611bc618fc"
+    },
+    {
+      "path": "/graphs",
+      "status": 308,
+      "type": "text/plain; charset=utf-8",
+      "location": "/graphs/",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/graphs/",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "location": null,
+      "sha256": "0f8e7119c4b81d7a52598f6864ecdd22680af0f98387c2ef3eb585be834552d5"
+    },
+    {
+      "path": "/graphs/app.js",
+      "status": 200,
+      "type": "text/javascript; charset=utf-8",
+      "location": null,
+      "sha256": "bc3ff410a853cc6db35e29a83aca1943ad0f011bf8c4a2cfb7a975fef74fb26a"
+    },
+    {
+      "path": "/graphs/styles.css",
+      "status": 200,
+      "type": "text/css; charset=utf-8",
+      "location": null,
+      "sha256": "4987bd252d73f018da30f4dd6be9251e79a7523a063e04b7acf7ccc28bb09493"
+    },
+    {
+      "path": "/graphs/diagrams/overview.svg",
+      "status": 200,
+      "type": "image/svg+xml",
+      "location": null,
+      "sha256": "bcc31b0de3030a1bde4b0f9f3d3bb2d8172b13aa3a11b5581009d2f83eb80388"
+    },
+    {
+      "path": "/graphs/diagrams/game.svg",
+      "status": 200,
+      "type": "image/svg+xml",
+      "location": null,
+      "sha256": "83306ffd4319b6f96c8bd91e6a94954405f6903842bbc6462e2f1f79c55bb29f"
+    },
+    {
+      "path": "/graphs/diagrams/usage.svg",
+      "status": 200,
+      "type": "image/svg+xml",
+      "location": null,
+      "sha256": "21d0e322973400080bb4e2ed9a9a5f2f967cc165a713aed986cf7e9647b54185"
+    },
+    {
+      "path": "/graphs/diagrams/overview.drawio",
+      "status": 200,
+      "type": "application/xml; charset=utf-8",
+      "location": null,
+      "sha256": "751cc5b0c5f98d2135a4811075dd58679554585086f92bd4b47311d5cd51b53e"
+    },
+    {
+      "path": "/graphs/diagrams/game.drawio",
+      "status": 200,
+      "type": "application/xml; charset=utf-8",
+      "location": null,
+      "sha256": "da4875854231b99ec932b57133711eec4d3b8748a28bab1ddb2febde0a6e1dc8"
+    },
+    {
+      "path": "/graphs/diagrams/usage.drawio",
+      "status": 200,
+      "type": "application/xml; charset=utf-8",
+      "location": null,
+      "sha256": "b835bc03f0efc21824cc1236f48b54fd68776d1d83e03aebc91c80eadb01b702"
+    },
+    {
+      "path": "/graphs/diagrams/all.drawio",
+      "status": 200,
+      "type": "application/xml; charset=utf-8",
+      "location": null,
+      "sha256": "d84bf975bc8a0c1d88f7bc4ad2cf90b4b55172d5c52dc9139368e7166e8af970"
+    },
+    {
+      "path": "/graphs/api/model",
+      "status": 200,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "1d0e6bef1c4f2478eacedb316e4e1293477263e0303cbb301d32626f41e23ede"
+    },
+    {
+      "path": "/graphs/sources/game/src/engine.mjs",
+      "status": 200,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "becbab013b11deed9c8b55bcce7a6e414bb61ac564acdbf6e41875613ca9554f"
+    },
+    {
+      "path": "/graphs/.env",
+      "status": 404,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "c8d3eae160a892e32837db3dcae515e843e5383fef52b8141940c8bcf8b6d59f"
+    },
+    {
+      "path": "/graphs/src/model.mjs",
+      "status": 404,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "c8d3eae160a892e32837db3dcae515e843e5383fef52b8141940c8bcf8b6d59f"
+    },
+    {
+      "path": "/graphs/sources/game/.env",
+      "status": 404,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "c8d3eae160a892e32837db3dcae515e843e5383fef52b8141940c8bcf8b6d59f"
+    },
+    {
+      "path": "/graphs/diagrams/unknown.drawio",
+      "status": 404,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "c8d3eae160a892e32837db3dcae515e843e5383fef52b8141940c8bcf8b6d59f"
+    },
+    {
+      "path": "/graphs/diagrams/all.svg",
+      "status": 404,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "c8d3eae160a892e32837db3dcae515e843e5383fef52b8141940c8bcf8b6d59f"
+    },
+    {
+      "path": "/graphs/api/model",
+      "status": 403,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "1c440ce599d0888c3ae9d55370ec09ed164431d2e6b41b1cf332bbc86222db00"
+    },
+    {
+      "path": "/graphs/",
+      "status": 405,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "ee84396af59def009a834574b85f8cc08eb08f00b8d95b72733e6092ff8cdcf3"
+    },
+    {
+      "path": "/graphs/diagrams/all.drawio",
+      "status": 200,
+      "type": "application/xml; charset=utf-8",
+      "location": null,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/graphs/api/model",
+      "status": 200,
+      "type": "application/json; charset=utf-8",
+      "location": null,
+      "sha256": "84369cb6362165a7273a81953d315a6e6acf368a1beb5026538db46e9ebee7ad"
+    }
+  ]
+}

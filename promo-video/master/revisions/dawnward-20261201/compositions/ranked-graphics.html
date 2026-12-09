@@ -1,0 +1,24 @@
+<template><style>
+@font-face{font-family:'Promo';src:url('assets/fonts/DejaVuSansCondensed-Bold.ttf')}#root{position:relative;width:100%;height:100%;font-family:'Promo';color:#f3f1e4}*{box-sizing:border-box}.plate{background:#101c19;padding:14px 24px}#concept{position:absolute;right:200px;top:114px;font-size:42px;color:#b8e574;letter-spacing:2px;z-index:20}#disclosure{position:absolute;left:200px;bottom:110px;font-size:28px;letter-spacing:1px;z-index:20}#rank-small{position:absolute;left:200px;top:114px;font-size:54px}#emblem{position:absolute;left:660px;top:220px;width:600px;height:400px}#emblem svg{width:100%;height:100%;overflow:visible}#title{position:absolute;left:420px;right:420px;top:650px;text-align:center;font-size:132px;letter-spacing:12px}#rise{position:absolute;left:300px;right:300px;top:695px;text-align:center;font-size:96px;letter-spacing:4px}#divider{position:absolute;left:956px;top:235px;width:8px;height:510px;background:#b8e574;transform:skew(-12deg)}#ids{position:absolute;left:200px;right:200px;bottom:200px;display:flex;justify-content:space-between;font-size:38px}#ids span{background:#101c19;padding:12px 20px}#beam{position:absolute;left:946px;top:0;width:28px;height:1080px;background:#f3f1e4}#edge-l,#edge-r{position:absolute;top:285px;width:6px;height:350px;background:#b8e574}#edge-l{left:192px}#edge-r{right:192px}
+</style><div id="root" data-composition-id="ranked-graphics" data-width="1920" data-height="1080">
+<div id="beam"></div><div id="rank-small" data-var-text="mode">RANKED</div>
+<div id="emblem" data-layout-allow-overflow><svg viewBox="0 0 600 400" aria-label="Original abstract trailer emblem"><g id="shard-one"><polygon fill="#eec36c" points="300,15 285,185 130,140"/></g><g id="shard-two"><polygon fill="#82cfff" points="300,15 470,140 315,185"/></g><g id="shard-three"><polygon fill="#b8e574" points="470,140 555,355 330,225"/></g><g id="shard-four"><polygon fill="#a8edd6" points="555,355 300,295 330,225"/></g><g id="shard-five"><polygon fill="#ff83e1" points="300,295 45,355 270,225"/></g><g id="shard-six"><polygon fill="#ff6c62" points="45,355 130,140 285,185"/></g></svg></div>
+<div id="title" data-var-text="title">RANKED</div><div id="rise" data-var-text="payoff">WHO WILL RISE?</div><div id="divider"></div><div id="edge-l"></div><div id="edge-r"></div><div id="ids"><span>LUCA DI GRAZIA</span><span>BAD TEACHER</span></div>
+<div id="concept" class="plate" data-var-text="qualifier">CONCEPT PREVIEW</div><div id="disclosure" class="plate">CINEMATIC · TRAILER GRAPHIC</div>
+</div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('#beam',{scaleX:1},{scaleX:.01,opacity:0,duration:.32,ease:'power3.in'},0);
+tl.fromTo('#emblem',{scaleX:.02,scaleY:.5,opacity:0},{scaleX:1,scaleY:1,opacity:1,duration:.38,ease:'expo.out'},.1);
+tl.fromTo('#title',{y:45,opacity:0},{y:0,opacity:1,duration:.12,ease:'power4.out'},.20);
+tl.to('#emblem,#title',{opacity:0,duration:.08},1.58);
+tl.set('#rank-small',{opacity:1},0);
+tl.fromTo('#divider,#ids,#edge-l,#edge-r',{opacity:0},{opacity:1,duration:.08},1.6);
+tl.to('#divider,#ids,#edge-l,#edge-r',{opacity:0,duration:.06},2.92);
+tl.set('#emblem',{opacity:1,scaleX:.68,scaleY:.68,y:120},4.6);
+tl.to('#emblem',{y:0,scaleX:1,scaleY:1,duration:.65,ease:'power2.out'},4.6);
+tl.fromTo('#rise',{y:40,opacity:0},{y:0,opacity:1,duration:.12,ease:'power3.out'},4.6);
+tl.to('#rise',{opacity:0,y:-20,duration:.12},6.2);
+const dest=[[-520,-80],[-300,-15],[-105,50],[105,50],[300,-15],[520,-80]];
+for(let i=0;i<6;i++){const id=['one','two','three','four','five','six'][i];tl.to('#shard-'+id,{x:dest[i][0],y:dest[i][1],rotation:(i-2.5)*12,scale:.6,duration:.4,ease:'power3.inOut',svgOrigin:'300 200'},6.2);}
+window.__timelines['ranked-graphics']=tl;
+</script></template>

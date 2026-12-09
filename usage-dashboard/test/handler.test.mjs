@@ -62,7 +62,7 @@ test('static HTML keeps restrictive CSP and supports HEAD',async()=>{
 test('dashboard favicon uses an absolute nested-route URL and SVG MIME',async()=>{
   const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
   const icon=await readFile(new URL('../public/favicon.svg',import.meta.url),'utf8');
-  assert.ok(html.includes('<link rel="icon" type="image/svg+xml" href="/usage/favicon.svg">'));
+  assert.ok(html.includes('<link rel="icon" type="image/svg+xml" sizes="any" href="/usage/favicon.svg">'));
   const assets={'/favicon.svg':{body:icon,type:'image/svg+xml'}};
   const r=await handle(req('/favicon.svg'),env,assets);
   assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/svg+xml');

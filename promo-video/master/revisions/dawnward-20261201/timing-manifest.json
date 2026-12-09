@@ -1,0 +1,579 @@
+{
+  "fps": 30,
+  "frames": 1500,
+  "duration": 50,
+  "scenes": [
+    {
+      "id": "roster",
+      "startFrame": 0,
+      "durationFrames": 350
+    },
+    {
+      "id": "pve",
+      "startFrame": 350,
+      "durationFrames": 250
+    },
+    {
+      "id": "pvp",
+      "startFrame": 600,
+      "durationFrames": 250
+    },
+    {
+      "id": "arenas",
+      "startFrame": 850,
+      "durationFrames": 250
+    },
+    {
+      "id": "ranked",
+      "startFrame": 1100,
+      "durationFrames": 200
+    },
+    {
+      "id": "finale",
+      "startFrame": 1300,
+      "durationFrames": 200
+    }
+  ],
+  "texts": [
+    {
+      "id": "name-luca",
+      "text": "LUCA DI GRAZIA",
+      "startFrame": 45,
+      "durationFrames": 36,
+      "kind": "name"
+    },
+    {
+      "id": "name-free-rider",
+      "text": "FREE RIDER",
+      "startFrame": 81,
+      "durationFrames": 36,
+      "kind": "name"
+    },
+    {
+      "id": "name-tryhard",
+      "text": "TRYHARD",
+      "startFrame": 117,
+      "durationFrames": 36,
+      "kind": "name"
+    },
+    {
+      "id": "name-assessie",
+      "text": "ASSESSIE WITH HSG HOODIE",
+      "startFrame": 153,
+      "durationFrames": 51,
+      "kind": "name"
+    },
+    {
+      "id": "name-trischli",
+      "text": "TRISCHLI WARRIOR",
+      "startFrame": 204,
+      "durationFrames": 36,
+      "kind": "name"
+    },
+    {
+      "id": "name-teacher",
+      "text": "BAD TEACHER",
+      "startFrame": 240,
+      "durationFrames": 36,
+      "kind": "name"
+    },
+    {
+      "id": "pve-mode",
+      "text": "PvE \u00b7 SOLO VS BOT",
+      "startFrame": 0,
+      "durationFrames": 60,
+      "kind": "title"
+    },
+    {
+      "id": "pve-mode-lock",
+      "text": "PvE \u00b7 SOLO VS BOT",
+      "startFrame": 60,
+      "durationFrames": 190,
+      "kind": "badge"
+    },
+    {
+      "id": "pve-bot",
+      "text": "BOT \u00b7 BAD TEACHER",
+      "startFrame": 60,
+      "durationFrames": 190,
+      "kind": "right"
+    },
+    {
+      "id": "pve-disclosure",
+      "text": "CINEMATIC \u00b7 CONDENSED TURNS \u00b7 LIBRARY",
+      "startFrame": 0,
+      "durationFrames": 250,
+      "kind": "note"
+    },
+    {
+      "id": "formula-label",
+      "text": "FORMULA",
+      "startFrame": 60,
+      "durationFrames": 54,
+      "kind": "action"
+    },
+    {
+      "id": "textbook-label",
+      "text": "TEXTBOOK vs RED PEN",
+      "startFrame": 114,
+      "durationFrames": 54,
+      "kind": "action"
+    },
+    {
+      "id": "victory-label",
+      "text": "MASTER YOUR MOVES.",
+      "startFrame": 186,
+      "durationFrames": 55,
+      "kind": "action"
+    },
+    {
+      "id": "pvp-mode",
+      "text": "PvP \u00b7 CHALLENGE YOUR FRIENDS",
+      "startFrame": 0,
+      "durationFrames": 60,
+      "kind": "title"
+    },
+    {
+      "id": "pvp-mode-lock",
+      "text": "PvP \u00b7 YOU vs YOUR FRIEND",
+      "startFrame": 60,
+      "durationFrames": 190,
+      "kind": "badge"
+    },
+    {
+      "id": "pvp-disclosure",
+      "text": "CINEMATIC \u00b7 CONDENSED TURNS \u00b7 TRISCHLI",
+      "startFrame": 0,
+      "durationFrames": 250,
+      "kind": "note"
+    },
+    {
+      "id": "beer-label",
+      "text": "THROW A BEER",
+      "startFrame": 60,
+      "durationFrames": 54,
+      "kind": "action"
+    },
+    {
+      "id": "decoy-label",
+      "text": "PAPER DECOY \u00b7 DAMAGE REDUCED",
+      "startFrame": 114,
+      "durationFrames": 54,
+      "kind": "action"
+    },
+    {
+      "id": "copy-label",
+      "text": "COPY / PASTE",
+      "startFrame": 168,
+      "durationFrames": 82,
+      "kind": "action"
+    },
+    {
+      "id": "mensa-label",
+      "text": "MENSA B",
+      "startFrame": 0,
+      "durationFrames": 103,
+      "kind": "badge"
+    },
+    {
+      "id": "library-label",
+      "text": "LIBRARY",
+      "startFrame": 103,
+      "durationFrames": 45,
+      "kind": "badge"
+    },
+    {
+      "id": "trischli-label",
+      "text": "TRISCHLI",
+      "startFrame": 148,
+      "durationFrames": 45,
+      "kind": "badge"
+    },
+    {
+      "id": "arena-cinema",
+      "text": "CINEMATIC \u00b7 CONDENSED TURNS",
+      "startFrame": 0,
+      "durationFrames": 250,
+      "kind": "note"
+    },
+    {
+      "id": "mensa-moves",
+      "text": "GOLDEN CHALK vs HOOD UP",
+      "startFrame": 33,
+      "durationFrames": 70,
+      "kind": "action"
+    },
+    {
+      "id": "arena-promise-text",
+      "text": "3 ARENAS. NO SAFE SEAT.",
+      "startFrame": 193,
+      "durationFrames": 57,
+      "kind": "title"
+    },
+    {
+      "id": "final-cinematic",
+      "text": "CINEMATIC",
+      "startFrame": 0,
+      "durationFrames": 65,
+      "kind": "note"
+    },
+    {
+      "id": "opening-copy",
+      "text": "CLASS IS OVER.",
+      "startFrame": 0,
+      "durationFrames": 45,
+      "kind": "title"
+    },
+    {
+      "id": "payoff-copy",
+      "text": "6 FIGHTERS. ZERO CHILL.",
+      "startFrame": 276,
+      "durationFrames": 74,
+      "kind": "title"
+    },
+    {
+      "id": "rank-title",
+      "text": "RANKED",
+      "startFrame": 1106,
+      "durationFrames": 42,
+      "kind": "title"
+    },
+    {
+      "id": "rank-qualifier",
+      "text": "CONCEPT PREVIEW",
+      "startFrame": 1100,
+      "durationFrames": 200,
+      "kind": "badge"
+    },
+    {
+      "id": "rank-rise",
+      "text": "WHO WILL RISE?",
+      "startFrame": 1238,
+      "durationFrames": 48,
+      "kind": "title"
+    },
+    {
+      "id": "endcard-url",
+      "text": "afp.mclement.ch/game",
+      "startFrame": 1365,
+      "durationFrames": 135,
+      "kind": "title"
+    }
+  ],
+  "voice": [
+    {
+      "id": 1,
+      "start": 9.0,
+      "duration": 1.8133333333333332
+    },
+    {
+      "id": 2,
+      "start": 12.2,
+      "duration": 2.2186666666666666
+    },
+    {
+      "id": 3,
+      "start": 20.6,
+      "duration": 2.3893333333333335
+    },
+    {
+      "id": 4,
+      "start": 28.7,
+      "duration": 2.1333333333333333
+    },
+    {
+      "id": 5,
+      "start": 37.2,
+      "duration": 1.7706666666666666
+    },
+    {
+      "id": 6,
+      "start": 44.5,
+      "duration": 2.176
+    }
+  ],
+  "sourceRetiming": [
+    {
+      "id": "pve-est",
+      "source": "clip2/assets/library-battle.mp4",
+      "sourceIn": 0,
+      "sourceOut": 0.7,
+      "frames": 60,
+      "rate": 0.35
+    },
+    {
+      "id": "pve-anticipate",
+      "source": "clip2/assets/library-battle.mp4",
+      "sourceIn": 0.7,
+      "sourceOut": 1.2,
+      "frames": 30,
+      "rate": 0.5
+    },
+    {
+      "id": "pve-formula",
+      "source": "clip2/assets/library-battle.mp4",
+      "sourceIn": 1.2,
+      "sourceOut": 2,
+      "frames": 24,
+      "rate": 1.0
+    },
+    {
+      "id": "pve-guard",
+      "source": "clip2/assets/library-battle.mp4",
+      "sourceIn": 2,
+      "sourceOut": 2.6,
+      "frames": 36,
+      "rate": 0.5000000000000001
+    },
+    {
+      "id": "pve-contact",
+      "source": "clip2/assets/library-battle.mp4",
+      "sourceIn": 2.6,
+      "sourceOut": 3.2,
+      "frames": 18,
+      "rate": 1.0000000000000002
+    },
+    {
+      "id": "pve-finish",
+      "source": "clip2/assets/library-battle.mp4",
+      "sourceIn": 3.2,
+      "sourceOut": 3.8,
+      "frames": 18,
+      "rate": 0.9999999999999994
+    },
+    {
+      "id": "pve-victory",
+      "source": "clip2/assets/library-battle.mp4",
+      "sourceIn": 3.8,
+      "sourceOut": 4.3,
+      "frames": 55,
+      "rate": 0.27272727272727276
+    },
+    {
+      "id": "pve-page",
+      "source": "clip2/assets/library-battle.mp4",
+      "sourceIn": 4.3,
+      "sourceOut": 5,
+      "frames": 9,
+      "rate": 2.333333333333334
+    },
+    {
+      "id": "pvp-est",
+      "source": "clip3/assets/trischli-battle.mp4",
+      "sourceIn": 0,
+      "sourceOut": 0.8,
+      "frames": 60,
+      "rate": 0.4
+    },
+    {
+      "id": "pvp-throw-pre",
+      "source": "clip3/assets/trischli-battle.mp4",
+      "sourceIn": 0.8,
+      "sourceOut": 1.3,
+      "frames": 30,
+      "rate": 0.5
+    },
+    {
+      "id": "pvp-throw",
+      "source": "clip3/assets/trischli-battle.mp4",
+      "sourceIn": 1.3,
+      "sourceOut": 2.1,
+      "frames": 24,
+      "rate": 1.0
+    },
+    {
+      "id": "pvp-decoy-pre",
+      "source": "clip3/assets/trischli-battle.mp4",
+      "sourceIn": 2.1,
+      "sourceOut": 2.7,
+      "frames": 36,
+      "rate": 0.5000000000000001
+    },
+    {
+      "id": "pvp-decoy-hit",
+      "source": "clip3/assets/trischli-battle.mp4",
+      "sourceIn": 2.7,
+      "sourceOut": 3.3,
+      "frames": 18,
+      "rate": 0.9999999999999994
+    },
+    {
+      "id": "pvp-copy-pre",
+      "source": "clip3/assets/trischli-battle.mp4",
+      "sourceIn": 3.3,
+      "sourceOut": 3.8,
+      "frames": 30,
+      "rate": 0.5
+    },
+    {
+      "id": "pvp-copy-hit",
+      "source": "clip3/assets/trischli-battle.mp4",
+      "sourceIn": 3.8,
+      "sourceOut": 4.4,
+      "frames": 18,
+      "rate": 1.0000000000000009
+    },
+    {
+      "id": "pvp-recover",
+      "source": "clip3/assets/trischli-battle.mp4",
+      "sourceIn": 4.4,
+      "sourceOut": 5,
+      "frames": 34,
+      "rate": 0.529411764705882
+    },
+    {
+      "id": "arena-mensa-est",
+      "source": "clip4/assets/mensa-battle.mp4",
+      "sourceIn": 0,
+      "sourceOut": 0.6,
+      "frames": 33,
+      "rate": 0.5454545454545454
+    },
+    {
+      "id": "arena-chalk-pre",
+      "source": "clip4/assets/mensa-battle.mp4",
+      "sourceIn": 0.6,
+      "sourceOut": 1.2,
+      "frames": 30,
+      "rate": 0.6
+    },
+    {
+      "id": "arena-chalk-hit",
+      "source": "clip4/assets/mensa-battle.mp4",
+      "sourceIn": 1.2,
+      "sourceOut": 1.8,
+      "frames": 18,
+      "rate": 1.0000000000000002
+    },
+    {
+      "id": "arena-guard",
+      "source": "clip4/assets/mensa-battle.mp4",
+      "sourceIn": 1.8,
+      "sourceOut": 2.3,
+      "frames": 22,
+      "rate": 0.6818181818181815
+    },
+    {
+      "id": "arena-library",
+      "source": "clip4/assets/library-insert.mp4",
+      "sourceIn": 0,
+      "sourceOut": 0.8,
+      "frames": 45,
+      "rate": 0.5333333333333333
+    },
+    {
+      "id": "arena-trischli",
+      "source": "clip4/assets/trischli-insert.mp4",
+      "sourceIn": 0,
+      "sourceOut": 0.8,
+      "frames": 45,
+      "rate": 0.5333333333333333
+    },
+    {
+      "id": "arena-promise",
+      "source": "clip4/assets/mensa-battle.mp4",
+      "sourceIn": 0.6,
+      "sourceOut": 2.3,
+      "frames": 57,
+      "rate": 0.894736842105263
+    },
+    {
+      "id": "rank-face",
+      "source": "clip5/assets/native-faceoff.mp4",
+      "sourceIn": 0,
+      "sourceOut": 1.2,
+      "frames": 42,
+      "rate": 0.8571428571428572
+    },
+    {
+      "id": "rank-chalk",
+      "source": "clip5/assets/native-faceoff.mp4",
+      "sourceIn": 1.2,
+      "sourceOut": 1.6333333,
+      "frames": 16,
+      "rate": 0.8124999375000003
+    },
+    {
+      "id": "rank-pen",
+      "source": "clip5/assets/native-faceoff.mp4",
+      "sourceIn": 1.6333333,
+      "sourceOut": 2.0666667,
+      "frames": 16,
+      "rate": 0.8125001249999996
+    },
+    {
+      "id": "rank-wide",
+      "source": "clip5/assets/native-faceoff.mp4",
+      "sourceIn": 2.0666667,
+      "sourceOut": 2.5,
+      "frames": 16,
+      "rate": 0.8124999375000003
+    },
+    {
+      "id": "final-chalk",
+      "source": "clip6/assets/native-library.mp4",
+      "sourceIn": 0,
+      "sourceOut": 0.4,
+      "frames": 12,
+      "rate": 1.0
+    },
+    {
+      "id": "final-beer",
+      "source": "clip6/assets/trischli-source.mp4",
+      "sourceIn": 1.3,
+      "sourceOut": 1.7,
+      "frames": 12,
+      "rate": 0.9999999999999998
+    },
+    {
+      "id": "final-guard",
+      "source": "clip6/assets/mensa-source.mp4",
+      "sourceIn": 1.2,
+      "sourceOut": 1.6,
+      "frames": 12,
+      "rate": 1.0000000000000002
+    },
+    {
+      "id": "final-roster",
+      "source": "clip6/assets/native-lineup.mp4",
+      "sourceIn": 0,
+      "sourceOut": 1.1,
+      "frames": 29,
+      "rate": 1.1379310344827587
+    },
+    {
+      "id": "roster-payoff",
+      "source": "clip6/assets/native-lineup.mp4",
+      "sourceIn": 0,
+      "sourceOut": 1.1,
+      "frames": 74,
+      "rate": 0.44594594594594594
+    },
+    {
+      "id": "hero-hoodie",
+      "source": "master/assets/hero-assessie.mp4",
+      "sourceIn": 0,
+      "sourceOut": 1.2,
+      "frames": 51,
+      "rate": 0.7058823529411765
+    }
+  ],
+  "endcard": {
+    "startFrame": 1365,
+    "durationFrames": 135
+  },
+  "originalPictureGrid": {
+    "bpm": 144,
+    "beats": 120
+  },
+  "musicRevision": {
+    "source": "Dawnward-Stand-at-the-Pass-original.mp3",
+    "excerptSeconds": [
+      0,
+      50
+    ],
+    "speed": 1,
+    "loops": 0,
+    "note": "Picture/grid unchanged; supplied soundtrack is not claimed to be 144 BPM."
+  }
+}

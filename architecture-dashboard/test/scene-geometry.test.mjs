@@ -31,3 +31,4 @@ test('each edge endpoint is an existing component and direction is meaningful',(
  for(const [from,to] of edges){assert.ok(ids.has(from)&&ids.has(to));assert.notEqual(from,to);}
  assert.deepEqual(edges.filter(([a,b])=>a==='laptop'&&b==='verify').length,1);
 });
+

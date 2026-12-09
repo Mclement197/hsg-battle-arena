@@ -1,0 +1,25 @@
+[Unit]
+Description=AFP source architecture graphs origin
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/hsg-battle-arena/architecture-dashboard
+ExecStart=/usr/bin/node %h/hsg-battle-arena/architecture-dashboard/src/server.mjs
+Environment=NODE_ENV=production
+Environment=PORT=18893
+Environment=BASE_PATH=/graphs
+Environment=PUBLIC_ORIGIN=https://afp.mclement.ch
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+UMask=0077
+MemoryMax=384M
+TasksMax=64
+
+[Install]
+WantedBy=default.target

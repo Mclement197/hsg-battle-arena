@@ -1,6 +1,6 @@
 import {checkSnapshotText,serializeSnapshot} from './snapshot-budget.mjs';
 import { createHash } from 'node:crypto';
-import {validatePublicDetails, publicRootDetails, publicRequestDetails, publicCoverageDetails} from './public-details.mjs';
+import {validatePublicDetails, publicRootDetails, publicRequestDetails, publicCoverageDetails, publicCostEstimate} from './public-details.mjs';
 import { publicActiveAgents, unavailableAgents } from './active-agents.mjs';
 import { INSTALLATION_LABEL } from './installation-usage.mjs';
 import { publicInstallationCatalog } from './installation-catalog.mjs';
@@ -29,13 +29,14 @@ export function createRequestAdmission() {
     return release;
   };
 }
-export function graftViewerHeaders(html) {
+export function graftViewerHeaders(html, origin = 'https://afp.mclement.ch') {
+  const faviconSources = ['favicon-graphs.svg', 'favicon-graphs-32.png', 'favicon-graphs-180.png'].map(name => new URL('/hub-assets/' + name, origin).href).join(' ');
   const hashes = tag => [...html.matchAll(tag === 'script' ? /<script\b[^>]*>([\s\S]*?)<\/script>/gi : /<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
     .map(match => "'sha256-" + createHash('sha256').update(match[1]).digest('base64') + "'").join(' ');
   return {
     'Content-Security-Policy': "default-src 'none'; script-src " + (hashes('script') || "'none'") +
       "; script-src-attr 'none'; style-src " + (hashes('style') || "'none'") +
-      "; style-src-attr 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+      "; style-src-attr 'unsafe-inline'; connect-src 'none'; img-src " + faviconSources + "; font-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
     'X-Frame-Options': 'SAMEORIGIN'
   };
 }
@@ -70,6 +71,9 @@ export function validateSnapshot(value) {
   if(!Array.isArray(value.daily)||value.daily.length>3000||!Array.isArray(value.skills)||value.skills.length>300||!Array.isArray(value.requests)||value.requests.length>100) return false;
   const metrics = row => ['input','output','cacheRead','cacheWrite','totalTokens'].every(k=>row[k]===null||count(row[k]));
   if(!value.daily.every(r=>date(r.date)&&text(r.model,160)&&text(r.provider,80)&&metrics(r)&&(count(r.requests)||value.scopeMode==='installation'&&r.requests===null)&&(r.costUsd===null||count(r.costUsd))))return false;
+  if(value.scopeMode==='installation') {
+    try { for (const row of value.daily) publicCostEstimate(row); } catch { return false; }
+  }
   if(!value.skills.every(s=>text(s.name,120)&&text(s.description,400)&&Number.isInteger(s.count)&&s.count>=0&&(s.lastUsedAt===null||Number.isFinite(Date.parse(s.lastUsedAt)))))return false;
   if(!value.requests.every(r=>text(r.id,100)&&Number.isFinite(Date.parse(r.at))&&text(r.model,160)&&text(r.description,400)&&metrics(r)&&text(r.status,50)))return false;
   const c=value.coverage;
@@ -85,7 +89,7 @@ export function publicSnapshot(value) {
     return {
     ...pick(value, ['schemaVersion', 'generatedAt']), ...publicUsageMetadata(value), scopeMode: 'installation', scopeLabel: INSTALLATION_LABEL,
     range: pick(value.range, ['start', 'end', 'timeZone']),
-    daily: value.daily.map(row => ({ ...pick(row, ['date', 'input', 'output', 'cacheRead', 'cacheWrite', 'totalTokens', 'costUsd']),
+    daily: value.daily.map(row => ({ ...pick(row, ['date', 'input', 'output', 'cacheRead', 'cacheWrite', 'totalTokens', 'costUsd']), ...publicCostEstimate(row),
       model: 'All models', provider: 'All providers', requests: null })),
     skills: [], requests: [], agents: null, agentDaily: null, tasks: null, ...publicInstallationCatalog(value), skillDaily: null, agentRunDaily: null,
     installationDetails,
@@ -146,9 +150,9 @@ export async function handle(request, env, assets = {}) {
     const asset=PAGES.has(route)?assets['/index.html']:publicAssets.has(url.pathname)?assets[url.pathname]:null;
     const body = url.pathname === GRAFT_VIEWER_PATH && asset
       ? asset.body.replace('<header class="appbar">', '<header class="appbar"><a class="dashboard-home" href="https://afp.mclement.ch/" aria-label="Home — AFP project hub" target="_top">Home</a>')
-        .replace('</head>', '<style>.dashboard-home{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid currentColor;border-radius:6px;color:var(--ink);font:600 14px/1.3 system-ui;text-decoration:none;white-space:nowrap;flex:none}.dashboard-home:hover{text-decoration:underline}.dashboard-home:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.appbar{flex-wrap:wrap}</style></head>')
+        .replace('</head>', '<link rel="icon" type="image/png" sizes="32x32" href="/hub-assets/favicon-graphs-32.png"><link rel="icon" type="image/svg+xml" sizes="any" href="/hub-assets/favicon-graphs.svg"><link rel="apple-touch-icon" sizes="180x180" href="/hub-assets/favicon-graphs-180.png"><style>.dashboard-home{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid currentColor;border-radius:6px;color:var(--ink);font:600 14px/1.3 system-ui;text-decoration:none;white-space:nowrap;flex:none}.dashboard-home:hover{text-decoration:underline}.dashboard-home:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.appbar{flex-wrap:wrap}</style></head>')
       : asset?.body;
-    const headers = url.pathname === GRAFT_VIEWER_PATH && asset ? graftViewerHeaders(body) :
+    const headers = url.pathname === GRAFT_VIEWER_PATH && asset ? graftViewerHeaders(body, url.origin) :
       PAGES.has(route) ? { 'Content-Security-Policy': security['Content-Security-Policy'] + "; frame-src 'self'" } : {};
     return asset?response(request.method==='HEAD'?'':body,200,{'Content-Type':asset.type, ...headers}):response({error:'Not found'},404);
   } catch(error) { return response({error:'Request could not be processed'},error?.code==='SNAPSHOT_TOO_LARGE'?503:400); }

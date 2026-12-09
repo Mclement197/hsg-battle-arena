@@ -92,6 +92,20 @@ test('unknown price and incomplete token splits remain unknown rather than zero'
   assert.equal(d.models.coverage.costReconciliation, 'unknown');
 });
 
+test('partial model and agent estimates retain known totals and model daily subtotals', () => {
+  const r=report();
+  for (const row of [...r.aggregates.byModel,...r.aggregates.byAgent]) row.totals.missingCostEntries=13;
+  const s=snapshot(); s.installationDetails=installationDetails(r,s,new Date(at));
+  for (const d of [s.installationDetails,publicSnapshot(s).installationDetails]) {
+    for (const key of ['models','agents']) {
+      assert.equal(d[key].rows[0].knownCostUsd,.1); assert.equal(d[key].rows[0].missingCostEntries,13);
+      assert.equal(d[key].rows[0].costUsd,null);
+    }
+    assert.equal(d.models.daily[0].knownCostUsd,.1); assert.equal(d.models.daily[0].costUsd,null);
+    assert.equal(Object.hasOwn(d.models.daily[0],'missingCostEntries'),false);
+  }
+});
+
 test('public HTTP optional projection strips all identity/title extensions and keeps good dimensions', async () => {
   const s = snapshot(); s.installationDetails = installationDetails(report(), s, new Date(at));
   const d = s.installationDetails; d.sessionRefs = ['PRIVATE']; d.models.rows[0].prompt = 'PRIVATE'; d.models.daily[0].title = 'SECRET';
@@ -210,14 +224,13 @@ test('valid -> malformed dimension -> recovery keeps failed counters and origina
   }
 });
 
-test('cached projection bounds every clock to authority plus four seconds and validates report AND refresh ages', () => {
+test('cached projection bounds future clocks and validates report age independently of last rollup change', () => {
   const baseline = snapshot(); baseline.installationDetails = installationDetails(report(), baseline, new Date(at));
   for (const dimension of ['models', 'agents', 'requests']) {
     for (const mutate of [
       d => { d.sampledAt = d.reportUpdatedAt = d.refreshedAt = '2099-01-01T00:00:00.000Z'; },
       d => { d.sampledAt = new Date(at + 4001).toISOString(); },
       d => { d.reportUpdatedAt = new Date(at - 900001).toISOString(); },
-      d => { d.refreshedAt = new Date(at - 900001).toISOString(); },
       d => { d.reportUpdatedAt = new Date(at + 1).toISOString(); },
       d => { d.refreshedAt = new Date(at + 1).toISOString(); }
     ]) {
@@ -263,6 +276,10 @@ test('future optional backup clocks cannot replace good dimensions; newer author
 
 test('cached daily price is forced unknown when its model range price is unknown', () => {
   const s = snapshot(); s.installationDetails = installationDetails(report(), s, new Date(at));
+  // Legacy snapshots have neither extension; retain their range-level null semantics.
+  delete s.installationDetails.models.rows[0].knownCostUsd;
+  delete s.installationDetails.models.rows[0].missingCostEntries;
+  delete s.installationDetails.models.daily[0].knownCostUsd;
   s.installationDetails.models.rows[0].costUsd = null;
   s.installationDetails.models.daily[0].costUsd = 123;
   const p = publicSnapshot(s);

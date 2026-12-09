@@ -50,6 +50,18 @@ const taskFields = {
 const requestFields = { agentId, taskId: opaqueId, startedAt: nullable(instant), endedAt: nullable(instant), durationMs: nullable(number), categories, observedToolSteps: nullable(count) };
 const coverageFields = { agents: availability, skills: availability, tasks: availability, taskMetric: text(1000), toolStepMetric: text(1000) };
 
+// Additive estimate subtotal, never a complete billed cost or a missing-price inference.
+export function publicCostEstimate(row, daily = false) {
+  const known = own(row, 'knownCostUsd'), missing = !daily && own(row, 'missingCostEntries');
+  if (!known && !missing) return {};
+  require(known && number(row.knownCostUsd));
+  require(row.costUsd === null || number(row.costUsd) && row.costUsd === row.knownCostUsd);
+  if (daily) return { knownCostUsd: row.knownCostUsd };
+  require(missing && count(row.missingCostEntries));
+  require(row.missingCostEntries === 0 ? row.costUsd !== null : row.costUsd === null);
+  return { knownCostUsd: row.knownCostUsd, missingCostEntries: row.missingCostEntries };
+}
+
 export function publicRootDetails(value) {
   const output = {};
   for (const [key, max, fields] of [['agents', 100, agentFields], ['agentDaily', 6000, agentDailyFields], ['skillCatalog', 2000, skillFields], ['tasks', 200, taskFields], ['skillDaily', 6000, skillDailyFields], ['agentRunDaily', 6000, agentRunDailyFields]]) {

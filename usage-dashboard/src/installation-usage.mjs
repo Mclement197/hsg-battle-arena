@@ -35,7 +35,8 @@ export function installationSnapshot(report, range, now) {
     unknownBreakdown ||= !splitKnown;
     return { date: row.date, provider: 'All providers', model: 'All models',
       ...Object.fromEntries(BUCKETS.map(key => [key, key === 'totalTokens' || splitKnown ? row[key] : null])), requests: null,
-      costUsd: row.missingCostEntries === 0 ? row.totalCost : null };
+      costUsd: row.missingCostEntries === 0 ? row.totalCost : null,
+      knownCostUsd: row.totalCost, missingCostEntries: row.missingCostEntries };
   }).sort((a, b) => a.date.localeCompare(b.date));
   for (const key of Object.keys(sums)) {
     const expected = report.totals[key];

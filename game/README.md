@@ -91,7 +91,7 @@ A newly observed authoritative zero-HP result completes its winning move, then h
 
 Only the host sees and can activate **Skip to victory**. During either K.O. or celebration it bypasses both remaining presentation phases on the host’s own screen; it does not skip the guest phone’s sequence, reset the room, or change the authoritative winner. Reset, disconnect, leaving the view and hidden-page handling cancel or consume pending presentation rather than replaying historical results.
 
-The K.O. cue still reuses the existing generic attack sample through the unchanged SFX path. The optional original `ronaldo_siuu.mp3` plays once with the landing text at celebration +1300 ms: complete 1.410-second buffer, rate 1, no loop, seek or trim, track gain 0.9 (twice the original 0.45) through **SFX / voice** and its slider. Nominal sound end is +2710 ms; victory is +5000 ms. On delayed frames, victory audio waits for actual source `ended`; natural cleanup never truncates SIUUU. Availability is frozen at the live finish edge and checked again at landing: reload, reconnect, duplicates, decode-late and unmute cannot replay it. Missing/failed decoding cannot disable base audio or block victory. Master mute, suspension, reset, disconnect, hide, context loss and leaving cancel pending/playing SIUUU and stale callbacks. Host Skip cancels SIUUU before the existing up-to-220 ms K.O. guard and before victory; guest phones remain independent. Other action SFX, combat rules, API fields and dependencies are unchanged. Source hash and rights caveat: [audio provenance](public/assets/audio/README.md). Deployed on 2026-11-21; refresh clients to load the new frontend. Automated Chromium checks are not physical-device or speaker sign-off.
+The K.O. cue still reuses the existing generic attack sample through the unchanged SFX path. The optional original `ronaldo_siuu.mp3` plays once with the landing text at celebration +1300 ms: complete 1.410-second buffer, rate 1, no loop, seek or trim, track gain 0.45 through **SFX / voice** and its slider. Nominal sound end is +2710 ms; victory is +5000 ms. On delayed frames, victory audio waits for actual source `ended`; natural cleanup never truncates SIUUU. Availability is frozen at the live finish edge and checked again at landing: reload, reconnect, duplicates, decode-late and unmute cannot replay it. Missing/failed decoding cannot disable base audio or block victory. Master mute, suspension, reset, disconnect, hide, context loss and leaving cancel pending/playing SIUUU and stale callbacks. Host Skip cancels SIUUU before the existing up-to-220 ms K.O. guard and before victory; guest phones remain independent. Other action SFX, combat rules, API fields and dependencies are unchanged. Source hash and rights caveat: [audio provenance](public/assets/audio/README.md). Deployed on 2026-11-21; refresh clients to load the new frontend. Automated Chromium checks are not physical-device or speaker sign-off.
 
 ### Character-themed resolved cues (integrated roster)
 
@@ -109,17 +109,7 @@ The presenter’s arena/character selections are validated by the server and sha
 
 Groups retains the non-playing presenter/room/QR/join/balanced-team/SSE/voting game. Friend is a separate real online 1v1: the host automatically owns Player 1 (A), one guest owns Player 2 (B), and a third join is rejected. Both play on their own browsers; each accepted move resolves immediately, with random legal fallback after 15 seconds. Only the host configures fighters, starts, resets or replays. Reload reconnects the same seat through its saved capability; losing that capability does not free the seat. This is not local hot-seat or peer-to-peer play.
 
-Bot mode uses the same authoritative engine and server, not browser-controlled HP. The host controls Team A through the host-only solo action. A submitted move resolves on the next server tick (normally within 100 ms); Team B chooses a difficulty-based legal move after one second. If the human does not choose within 15 seconds, the normal no-vote fallback applies. Bot rooms reject external joins. Bot mode requires a working server connection.
-
-### Bot difficulty
-
-Bot creation accepts `{mode:"bot", difficulty:"easy"|"normal"|"hard"}` (omit difficulty for **Normal**). Difficulty is bot-only, immutable for the room and retained by reset/rematch. Invalid values or difficulty on any non-bot creation return 400 before allocating a room. Friend/Groups rules and human timeout fallback are unchanged.
-
-- **Easy:** uniform over engine-available moves, excluding heal at full HP.
-- **Normal:** an unbiased 50/50 choice between Easy and Hard on each bot turn.
-- **Hard:** attack for a KO first, otherwise special for a KO; heal only to survive an otherwise lethal strongest next-turn attack/special; otherwise special, defend if the opponent special is ready next turn, then attack. Damage predictions use actual fighter stats, shield percentage, rounding and minimum-one damage. Next-turn readiness includes a special becoming ready at the opponent next own-turn start. Healing must leave HP strictly greater than predicted incoming damage, including the bot existing shield.
-
-Pure server interface: `chooseBotMove({difficulty, active, opponent, availableMoves, maxHp}, pick)` in `src/bot-policy.mjs`; `pick(size)` is the engine injectable unbiased index picker. Teams supply public `{characterId,hp,shield,ownTurn,specialReadyOwnTurn}` combat state only; no votes, credentials or hidden information are used. The engine supplies its legal move list and HP cap. No combat stats, mechanics, timing, visuals or sounds change.
+Bot mode uses the same authoritative engine and server, not browser-controlled HP. The host controls Team A through the host-only solo action. A submitted move resolves on the next server tick (normally within 100 ms); Team B chooses a random legal move after one second. If the human does not choose within 15 seconds, the normal no-vote fallback applies. Bot rooms reject external joins. Bot mode requires a working server connection.
 
 ### Articulated character models
 
@@ -170,24 +160,6 @@ Design context: [PRODUCT.md](PRODUCT.md), [arcade-surface.md](arcade-surface.md)
 ### Safe integration of the prebattle update
 
 Developed and verified in an isolated worktree, not the live static directory. Requires engine + frontend integration and an approved backend service restart; restart destroys in-memory rooms. Do not restart automatically. After QA, integrate at a room-free maintenance window, obtain restart approval, restart, then refresh clients. New client tolerates the old server’s immediate running transition (Ready/Fight only; no claimed server countdown). Old clients remain unable to vote in the new countdown phase, but must refresh to display its new UI. Do not advertise the timed intro as deployed until the new engine runs.
-
-
-## Public read-only overview (candidate; not yet deployed)
-
-Open `/game/admin/` directly for the standalone activity overview. It is always enabled and needs no account, password, environment secret or login. The page polls the anonymous same-origin `GET /game/api/admin/overview` every two seconds and maps public fighter IDs to display names. There are no public game-menu links.
-
-Rooms are labeled **Room 1**, **Room 2**, and so on by creation order, never by a full, shortened or masked join code. Numbers are stable through reset and expiry of other rooms, never reused within an Arena's lifetime, and restart with a new Arena. Numbers are not accepted by join/game routes. Active battles/countdowns sort first, then lobbies, then finished rooms, with creation number breaking ties. Aggregate counts and human-seat semantics are unchanged; see [API.md](API.md) for the exact allowlisted DTO. No room IDs, participant names, join links, votes, IPs or game capabilities are returned.
-
-The existing HTTP server, anonymous per-client quotas, same-origin API checks, no-store headers and static-file protections are reused. No new dependency, service, account, persistent storage or SSE. No password-authentication subsystem or secret setup remains. Host/player authorization and all gameplay rules are unchanged. Reads never keep rooms alive, advance turns or open streams. An admin-only WeakMap tracker observes creation synchronously, so rooms created/deleted between polls and ticks still consume an ordinal, without editing the engine.
-
-QA uses an isolated `createGameServer` with no authentication options, a deterministic `Arena({now,pick})`, `autoTick:false` and `game.tick()` for expiry. Initialize tracking by creating the server before lifecycle fixtures; existing injected rooms are numbered by insertion order. Tests must cover anonymous page/API access, exact DTO keys/no join-code leakage, stable numbering/reset/expiry/code reuse, phase ordering, human-seat counts, generic errors, query/origin rejection and bounded anonymous quotas. Real secrets and live rooms are unnecessary.
-
-```sh
-node --test test/admin.test.mjs test/engine.test.mjs test/http.test.mjs test/profiles-modes.test.mjs
-PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs CHROMIUM_EXECUTABLE=/path/to/chrome node test/admin-browser.mjs
-```
-
-The browser harness should use mocked code-free overview data to check automatic polling/backoff, public display names, empty/error/stale states and responsive layouts, without a login flow or credential storage. Independent QA owns these updated harnesses. Deployment requires QA/security sign-off and an approved room-free restart because rooms are memory-only; this implementation does not deploy, configure or restart anything.
 
 ## Mensa B modeled environment (2026-10-19)
 

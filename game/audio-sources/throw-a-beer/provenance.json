@@ -1,0 +1,79 @@
+{
+  "sound_id": "trischli-warrior:special",
+  "move_name": "Throw a Beer",
+  "author": "OpenClaw game-sound-designer",
+  "created": "2026-12-01",
+  "implementation_approval_date": "2026-12-02",
+  "origin": "Original deterministic locally synthesized glass crack/shatter; no recordings or external material",
+  "external_source_url": null,
+  "third_party_license": null,
+  "license_note": "No invented CC0 or separate distribution grant; maintainers determine original contribution terms.",
+  "approvals": {
+    "preview_delivery": "1577367378847604807",
+    "implementation": "1577631227194638427"
+  },
+  "destination": "public/assets/audio/trischli-warrior-special.wav",
+  "generator": "public/assets/audio/generate-throw-a-beer.py",
+  "reproduce": "python3 public/assets/audio/generate-throw-a-beer.py --output /tmp/throw-a-beer.wav",
+  "modifications_from_approved_preview": "None: lossless WAV copied byte-for-byte. Companion generator refactors I/O only; synthesis unchanged.",
+  "approved_lossless": {
+    "bytes": 34604,
+    "sha256": "66377fa7e5eefc987dfbadc5a016c146eadba3afe5b30ada8bb121e410729420",
+    "duration_ms": 720,
+    "frames": 17280,
+    "sample_rate": 24000,
+    "channels": 1,
+    "finite": true,
+    "clipped_samples": 0,
+    "sample_peak_dbfs": -4.01354244787326,
+    "cubic_4x_peak_estimate_dbfs": -3.529941634579163,
+    "max_50ms_rms_dbfs": -17.889476880803116,
+    "rms_dbfs": -29.115636809188864,
+    "peak_time_ms": 173.45833333333331,
+    "first_last_sample": [
+      0,
+      0
+    ],
+    "last_20ms_rms_dbfs": -240,
+    "decoder": "libsndfile-1.2.2"
+  },
+  "settings": {
+    "seed": 2026120117,
+    "sample_rate": 24000,
+    "channels": 1,
+    "pcm_bits": 16,
+    "frames": 17280,
+    "duration_ms": 720,
+    "contact_onset_ms": 170,
+    "contact_frame": 4080,
+    "fracture_envelope_ms": 12,
+    "shard_count": 55,
+    "shard_end_ms": 574.8720000000001,
+    "modal_hz": [
+      683,
+      1169,
+      1789,
+      2671,
+      4213,
+      5531,
+      7279
+    ],
+    "recipe_gain": 0.6760850265632878
+  },
+  "prior_wav_sha256": "437d6f3ecf39b5b0a10e6bd5ec13d6bd842638ba2a33b8255392be954d6a8ac1",
+  "unchanged_integration": {
+    "duration_ms": 2200,
+    "phase": 0.59,
+    "opponent_contact_ms": 1298,
+    "nominal_clip_start_ms": 1128,
+    "clip_accent_ms": 170,
+    "action_gain": 0.45,
+    "battle_gain": 0.225,
+    "victory_gain": 0.9
+  },
+  "status": "Isolated candidate; parent owns review and publication",
+  "limitations": [
+    "No new assistant listening or physical-device sign-off; user accepted exact private preview",
+    "Cubic 4x peak estimate is not a certified true-peak measurement"
+  ]
+}

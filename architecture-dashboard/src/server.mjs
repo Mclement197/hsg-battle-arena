@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
+import { open, lstat, realpath } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scan, buildModel, readContained } from './model.mjs';
 import { render } from './render.mjs';
@@ -13,8 +15,16 @@ export async function createDashboard({ root = repoRoot, pollMs = 1000, basePath
   if (!/^([/][a-zA-Z0-9_-]+)*$/.test(basePath)) throw new Error('Invalid base path');
   if (publicOrigin && new URL(publicOrigin).origin !== publicOrigin) throw new Error('Invalid public origin');
   const assets = {};
-  for (const [name, type] of [['index.html','text/html; charset=utf-8'], ['app.js','text/javascript; charset=utf-8'], ['styles.css','text/css; charset=utf-8'], ['infrastructure.html','text/html; charset=utf-8'], ['infrastructure.css','text/css; charset=utf-8'], ['infrastructure.js','text/javascript; charset=utf-8'], ['infrastructure-interactions.js','text/javascript; charset=utf-8'], ['label-layout.js','text/javascript; charset=utf-8'], ['infrastructure-data.js','text/javascript; charset=utf-8'], ['vendor/three.module.js','text/javascript; charset=utf-8'], ['vendor/three.core.js','text/javascript; charset=utf-8'], ['vendor/OrbitControls.js','text/javascript; charset=utf-8']]) {
-    const bytes = await readContained(repoRoot, 'architecture-dashboard/public/' + name);
+  for (const [name, type] of [['index.html','text/html; charset=utf-8'], ['app.js','text/javascript; charset=utf-8'], ['styles.css','text/css; charset=utf-8'], ['infrastructure.html','text/html; charset=utf-8'], ['infrastructure.css','text/css; charset=utf-8'], ['infrastructure.js','text/javascript; charset=utf-8'], ['infrastructure-interactions.js','text/javascript; charset=utf-8'], ['label-layout.js','text/javascript; charset=utf-8'], ['infrastructure-data.js','text/javascript; charset=utf-8'], ['vendor/three.module.js','text/javascript; charset=utf-8'], ['vendor/three.core.js','text/javascript; charset=utf-8'], ['vendor/OrbitControls.js','text/javascript; charset=utf-8'], ['vendor/GLTFLoader.js','text/javascript; charset=utf-8'], ['vendor/BufferGeometryUtils.js','text/javascript; charset=utf-8'], ['vendor/SkeletonUtils.js','text/javascript; charset=utf-8'], ['assets/infrastructure.glb','model/gltf-binary']]) {
+    // Only this fixed binary asset bypasses the source-text scanner allowlist.
+    let bytes;
+    if(name==='assets/infrastructure.glb'){
+      const base=new URL('../public/',import.meta.url),url=new URL(name,base);
+      for(const relative of ['assets/','assets/infrastructure.glb'])if((await lstat(new URL(relative,base))).isSymbolicLink())throw Error('Symlink excluded');
+      if(!(await realpath(url)).startsWith(await realpath(base)+'/'))throw Error('Asset outside public');
+      const handle=await open(url,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+      try{if(process.platform==='linux'&&!(await realpath('/proc/self/fd/'+handle.fd)).startsWith(await realpath(base)+'/'))throw Error('Opened asset outside public');const stat=await handle.stat();if(!stat.isFile()||stat.size>512*1024)throw Error('Model size/type limit');const buffer=Buffer.alloc(512*1024+1);const {bytesRead}=await handle.read(buffer,0,buffer.length,0);if(bytesRead>512*1024)throw Error('Model grew beyond limit');bytes=buffer.subarray(0,bytesRead);}finally{await handle.close();}
+    }else bytes = await readContained(repoRoot, 'architecture-dashboard/public/' + name);
     const body = name.endsWith('.html') ? bytes.toString('utf8').replaceAll('{{BASE_PATH}}', basePath) : bytes;
     assets['/' + name] = { body, type };
   }

@@ -1,0 +1,9 @@
+# Clip 1 provenance
+- Six fighters: existing project-owned original source ../game/art/characters/v2/hsg-characters-v2.blend. Character collections instanced unchanged. Native special actions, new camera/light/stage only. No AI faces, downloaded character art or stock footage.
+- Stage and chalk graphics: newly authored procedural geometry / HTML within this project.
+- Music and transient effects: assets/bed-sfx-144bpm.wav, newly composed by scripts/compose_audio.py with mathematical synthesis and seed 144. Exactly 144 BPM; beat 0 at sample 0. No audio samples, no artist imitation, no game sounds read or modified. Only this five-second excerpt generated.
+- Voice: assets/announcer.wav. Generated offline by HyperFrames Kokoro-82M / kokoro-onnx, voice am_michael, speed 1.1. Text exactly “Six fighters. Zero chill.” No cloned person. Kokoro model distributed Apache-2.0; kokoro-onnx MIT; installation via normal PyPI and CLI-supported model acquisition, no credits or paid service. Evidence: evidence/voice-install.log and evidence/tts-result.log.
+- Type: DejaVu Sans Condensed Bold from installed OS font package; redistribution notice in assets/fonts/LICENSE.txt.
+- Encoder: Ubuntu resolute signed-repository package ffmpeg 7:8.0.1-3ubuntu2 downloaded with apt-get download and extracted project-locally via dpkg-deb -x. Existing host codec libraries satisfy dependencies. No global/system installation, sudo, proxy/auth/TLS changes, or package source edits. FFmpeg GPL-enabled build; tool only, not embedded in delivered MP4.
+- TTS dependencies installed via PyPI --target tools/python using normal project-local extracted Ubuntu pip. No external publishing or deploy.
+- Registry chalk query returned no matching block; authored original minimal dust/wipe locally. Upstream feedback not sent because outbound feedback is outside task scope.

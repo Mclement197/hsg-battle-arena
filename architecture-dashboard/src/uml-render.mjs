@@ -34,7 +34,9 @@ export function umlScene(model, view) {
     for (const i of view.uml.interfaces) {
       const e=edges.find(e=>e.id===i.edge), p=byId.get(i.provider), c=byId.get(i.consumer);
       const [px]=view.uml.positions[p.id], [cx]=view.uml.positions[c.id];
-      const ball=i.x+35, socket=i.x+10;
+      // Assembled UML interface: the provided circle sits inside the required
+      // socket. Separated centers misleadingly looked like two unconnected ports.
+      const ball=i.x+10, socket=ball;
       const portId = e.id+'-required-port', ballId=e.id+'-provided';
       rect(portId,socket-11,i.y-11,22,22,e,{fill:'none',stroke:'none',parentId:c.id});
       line(e.id+'-required-stem',[[cx+c.width,i.y],[socket-11,i.y]],e,{parentId:c.id,sourceId:c.id,targetId:portId});
@@ -48,6 +50,7 @@ export function umlScene(model, view) {
     const routes = {
       'component-bot-use':[[965,205],[965,390]],
       'component-stats-use':[[1080,165],[1120,165],[1120,670],[1080,670]],
+      'component-policy-stats':[[1045,480],[1045,625]],
       'component-roster-use':[[35,180],[15,180],[15,590],[965,590],[965,625]],
       'component-present-use':[[115,205],[115,390]],
       'component-world-use':[[220,205],[220,300],[535,300],[535,390]],
@@ -55,6 +58,7 @@ export function umlScene(model, view) {
     };
     const labels = {
       'component-bot-use':[980,280,120], 'component-stats-use':[966,556,150],
+      'component-policy-stats':[850,510,170],
       'component-roster-use':[470,565,160], 'component-present-use':[40,275,180],
       'component-world-use':[325,275,175], 'component-local-callback':[268,400,145]
     };
@@ -70,7 +74,7 @@ export function umlScene(model, view) {
       const x=xs.get(n.id);
       rect(n.id,x-100,35,200,50,n);
       text(n.id+'-title',n.label,x-95,51,190,n,{bold:true,align:'center'});
-      line(n.id+'-lifeline',[[x,85],[x,1300]],n,{dashed:true});
+      line(n.id+'-lifeline',[[x,85],[x,view.uml.lifelineEnd]],n,{dashed:true});
     }
     for(const [i,a] of view.uml.activations.entries()) rect('sequence-activation-'+i,xs.get(a.lifeline)-6,a.y,12,a.height,byId.get(a.lifeline),{fill:'#ffffff'});
     for(const f of view.uml.fragments) {
@@ -90,7 +94,7 @@ export function umlScene(model, view) {
       const content=lines(e.label,Math.floor(width/7.5));
       content.forEach((t,i)=>label(e.id+'-label-'+i,t,x,e.y-23-(content.length-1-i)*18,width,e,{size:14,height:18}));
     }
-    lines(view.uml.note,125).forEach((t,i)=>text('sequence-note-'+i,t,35,1330+i*22,1150,null,{size:13}));
+    lines(view.uml.note,125).forEach((t,i)=>text('sequence-note-'+i,t,35,view.uml.noteY+i*22,1150,null,{size:13}));
   } else if (view.type === 'class') {
     const routes = {
       'class-rooms':[[320,150],[435,150]],
@@ -121,17 +125,18 @@ export function umlScene(model, view) {
         const p=points[0],q=points.at(-1);
         const vertical=points[1][0]===p[0];
         label(e.id+'-from',e.fromMultiplicity,p[0]+8,p[1]+(vertical?8:-23),30,e,{size:12});
-        label(e.id+'-to',e.toMultiplicity,q[0]-75,q[1]-23,45,e,{size:12,align:'right'});
+        const targetLabel = e.id === 'class-presentation-events' ? [q[0]-55,q[1]+8] : e.id === 'class-world-events' ? [q[0]-75,q[1]+8] : [q[0]-(e.id === 'class-credentials'?65:75),q[1]-23];
+        label(e.id+'-to',e.toMultiplicity,...targetLabel,45,e,{size:12,align:'right'});
       }
     }
     for(const n of nodes) {
       rect(n.id,n.x,n.y,n.width,n.height,n);
-      text(n.id+'-name','«'+n.stereotype+'» '+n.label,n.x+8,n.y+13,n.width-16,n,{size:15,bold:true,align:'center'});
+      text(n.id+'-name',(n.stereotype==='record'?'«record» ':'')+n.label,n.x+8,n.y+13,n.width-16,n,{size:15,bold:true,align:'center'});
       line(n.id+'-compartment-attributes',[[n.x,n.y+43],[n.x+n.width,n.y+43]],n);
       n.attributes.forEach((t,i)=>text(n.id+'-attribute-'+i,t,n.x+10,n.y+50+i*21,n.width-20,n,{size:14}));
       const split=n.y+47+n.attributes.length*21;
       line(n.id+'-compartment-operations',[[n.x,split],[n.x+n.width,split]],n);
-      (n.operations.length?n.operations:['— no methods (record)']).forEach((t,i)=>text(n.id+'-operation-'+i,t,n.x+10,split+7+i*21,n.width-20,n,{size:14,height:18}));
+      (n.operations.length?n.operations:[n.stereotype==='record'?'— no methods (record)':'— no listed methods found']).forEach((t,i)=>text(n.id+'-operation-'+i,t,n.x+10,split+7+i*21,n.width-20,n,{size:14,height:18}));
     }
     text('class-legend','◆ ownership / composition     — association     - - > dependency     «record» = conceptual JS shape, not an implementation class',30,1255,1220,null,{size:12});
     text('class-owner-constraint',view.uml.ownershipConstraint,30,1310,1220,null,{size:13});

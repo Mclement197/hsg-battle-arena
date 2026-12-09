@@ -188,3 +188,32 @@ test('backup file reads refuse symlinks, directories and oversized files before 
     await assert.rejects(readSnapshotFile(file));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('90-day lookback requests authority and model details across retained dates', async () => {
+  const config90 = { ...config, lookbackDays: 90 };
+  const expectedStart = new Date(Date.UTC(2026, 6, 16)).toISOString().slice(0, 10);
+  const calls = [];
+  const metrics = { input: 10, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 10, totalCost: 1, missingCostEntries: 0 };
+  const source = createLiveUsageSource(config90, { clock: () => at, rpc: async (method, params) => {
+    calls.push({ method, params });
+    if (method === 'usage.cost') return { startDate: expectedStart, endDate: range.end, updatedAt: at - 200,
+      cacheStatus: { status: 'fresh', refreshedAt: at - 1000 }, daily: [{ date: expectedStart, ...metrics }], totals: metrics };
+    if (method === 'sessions.usage') return { startDate: expectedStart, endDate: range.end, updatedAt: at - 200,
+      cacheStatus: { status: 'fresh', refreshedAt: at - 1000 }, aggregates: {
+        byModel: [{ provider: 'openai', model: 'gpt-6-luna', totals: metrics, count: 1 }],
+        modelDaily: [{ date: expectedStart, provider: 'openai', model: 'gpt-6-luna', tokens: 10, cost: 1, count: 1 }], byAgent: []
+      }, sessions: [] };
+    throw new Error('unexpected RPC');
+  } });
+  const value = await parse(source);
+  assert.ok(value, 'valid authority report produces a retained snapshot');
+  for (const method of ['usage.cost', 'sessions.usage']) {
+    const call = calls.find(item => item.method === method);
+    assert.ok(call, method + ' was requested');
+    assert.equal(call.params.startDate, expectedStart);
+    assert.equal(call.params.endDate, range.end);
+  }
+  assert.ok(value.daily.some(row => row.date === expectedStart && row.totalTokens === 10));
+  assert.ok(value.installationDetails.models.daily.some(row => row.date === expectedStart && row.totalTokens === 10));
+  source.close();
+});

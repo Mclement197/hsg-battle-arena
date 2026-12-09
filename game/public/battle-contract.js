@@ -70,13 +70,19 @@ export class BattlePresentation {
   this.pending.push(...this.events.pending.splice(0));
   if (!this.pending.length) { this.hp = { A: state.teams.A.hp, B: state.teams.B.hp }; this.result = state.lastResult; }
  }
- complete(id) {
+ impact(id) {
   const event = this.pending[0];
-  if (!event || event.id !== id) return false;
-  this.pending.shift();
+  if (!event || event.id !== id || event.presented) return false;
+  event.presented = true;
   const r = event.result;
   this.hp[event.target] = Number.isFinite(r.targetHp) ? r.targetHp : Math.max(0, Math.min(100, this.hp[event.target] - (r.damage || 0) + (r.healed || 0)));
   this.result = r;
+  return true;
+ }
+ complete(id) {
+  if (!this.pending.length || this.pending[0].id !== id) return false;
+  this.impact(id); // Fallback/older renderers still commit once at completion.
+  this.pending.shift();
   return true;
  }
  get busy() { return this.pending.length > 0; }

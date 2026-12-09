@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as THREE from '../public/vendor/three.module.js';
 import {OrbitControls} from '../public/vendor/OrbitControls.js';
-import {nodes,edges,portraitPositions} from '../public/infrastructure-data.js';
+import {nodes,edges,portraitPositions,hostedIds,routePoints,hostingEdges,hostingRoutePoints} from '../public/infrastructure-data.js';
 import {packLabels} from '../public/label-layout.js';
 import {bindCanvasInteractions,bubbleCoordinates} from '../public/infrastructure-interactions.js';
 const source=await readFile(new URL('../public/infrastructure.js',import.meta.url),'utf8');
@@ -59,8 +59,8 @@ function harness(width,height){
   render(scene,camera){scene.updateMatrixWorld();camera.updateMatrixWorld();}
  }
  class ResizeObserver{constructor(callback){observer=this;this.callback=callback;}observe(){}disconnect(){}}
- const body=source.split('\n').filter(l=>!l.startsWith('import ')).join('\n');
- const api=new Function('nodes','edges','portraitPositions','document','THREE','OrbitControls','bindCanvasInteractions','packLabels','bubbleCoordinates','requestAnimationFrame','ResizeObserver','window',body+'\nreturn {draw,select,closeBubble,objects,buttons,camera,controls,zone,zoneBorder,setOverviewFrustum,arrangeScene,overviewTarget};')(nodes,edges,portraitPositions,document,{...THREE,WebGLRenderer},OrbitControls,bindCanvasInteractions,pack,bubbleCoordinates,callback=>{queued=callback;return 1;},ResizeObserver,{devicePixelRatio:1});
+ const body=source.replace(/if\(rebuiltIds.has\(node.id\)\)g.add[^;]+;/, 'if(rebuiltIds.has(node.id))box(g,1.55,.6,1.4,0,.4,0,0x83c6bf);').split('\n').filter(l=>!l.startsWith('import ')).join('\n').replace(/populate\(\);[\s\S]*?\.catch\(fallback\);/,'populate();init3d();');
+ const api=new Function('nodes','edges','portraitPositions','hostedIds','routePoints','hostingEdges','hostingRoutePoints','document','THREE','OrbitControls','bindCanvasInteractions','packLabels','bubbleCoordinates','requestAnimationFrame','ResizeObserver','window','getComputedStyle',body+'\nreturn {draw,select,closeBubble,objects,buttons,camera,controls,zone,zoneBorder,setOverviewFrustum,arrangeScene,overviewTarget};')(nodes,edges,portraitPositions,hostedIds,routePoints,hostingEdges,hostingRoutePoints,document,{...THREE,WebGLRenderer},OrbitControls,bindCanvasInteractions,pack,bubbleCoordinates,callback=>{queued=callback;return 1;},ResizeObserver,{devicePixelRatio:1},()=>({position:width<=600?'static':'absolute'}));
  assert.ok(api.controls instanceof OrbitControls,'production init3d must construct real vendored controls');
  observer.callback();
  return {api,document,bubble,host,get packed(){return packed;},get items(){return items;},
@@ -78,7 +78,7 @@ function assertActual(h){
   for(const b of actual)if(a!==b)assert.ok(!overlaps(a,b),a.id+' overlaps '+b.id+' after placement');
   for(const item of h.items.filter(i=>i.inView))assert.ok(!overlaps(a,item.icon),a.id+' occludes '+item.id);
   for(const selector of ['.zone-caption','#scene-help']){const r=h.document.querySelector(selector).getBoundingClientRect();assert.ok(!overlaps(a,{x:r.left-h.host.left,y:r.top-h.host.top,w:r.width,h:r.height}),a.id+' occludes '+selector);}
-  if(!h.bubble.hidden)assert.ok(!overlaps(a,{x:h.bubble.offsetLeft,y:h.bubble.offsetTop,w:h.bubble.offsetWidth,h:h.bubble.offsetHeight}),a.id+' occludes bubble');
+  if(!h.bubble.hidden&&h.host.width>600)assert.ok(!overlaps(a,{x:h.bubble.offsetLeft,y:h.bubble.offsetTop,w:h.bubble.offsetWidth,h:h.bubble.offsetHeight}),a.id+' occludes bubble');
  }
  return actual;
 }
@@ -108,6 +108,9 @@ test('actual draw rectangles remain safe through repeated pan, zoom, resize and 
   }
  }
  assert.equal(h.api.buttons.size,12,'all components remain accessible');
+});
+test('docked mobile detail panel does not evict any default map labels',()=>{
+ for(const width of [320,390]){const h=harness(width,610);h.api.draw();h.api.buttons.get('connector').click();h.api.draw();assert.equal(assertActual(h).length,12,'all labels remain available beside docked details');}
 });
 test('unexpected post-placement growth is suppressed with safe focus and leader state',()=>{
  const h=harness(322,590);h.api.draw();

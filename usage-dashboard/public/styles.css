@@ -569,6 +569,9 @@ h3 { font-size: 21px; line-height: 1.15; }
 .app-shell { min-width: 0; }
 .sidebar { position: relative; inset: auto; width: 100%; min-height: 74px; flex-direction: row; align-items: center; gap: 24px; padding: 0 clamp(18px, 3.4vw, 52px); border-bottom: 1px solid var(--line); background: var(--paper); }
 .brand { margin: 0; gap: 7px; min-width: 160px; font: italic 800 28px/1 'Barlow Condensed', Barlow, sans-serif; text-transform: uppercase; letter-spacing: -.02em; white-space: nowrap; color: var(--ink); }
+.sidebar-brand { display: flex; align-items: center; gap: 16px; flex: none; }
+.header-home { gap: 7px; background: var(--surface); }
+.header-home svg { width: 18px; height: 18px; }
 .brand:hover { color: var(--ink); }
 .brand-mark { color: var(--blue); }
 .brand-mark i { border-radius: 0; }
@@ -594,6 +597,15 @@ h3 { font-size: 21px; line-height: 1.15; }
 .dashboard-home:hover, .button-secondary:hover:not(:disabled), .icon-button:hover:not(:disabled) { color: var(--blue); border-color: var(--blue); background: var(--surface); text-decoration: none; }
 .button-secondary, .icon-button { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .button-primary { color: #002419; }
+/* Keep the manual action steady while background polling runs. */
+.header-actions .refresh-button { inline-size: 132px; min-block-size: 44px; flex: none; align-self: center; gap: 8px; padding: 10px 14px; border-color: var(--line-strong); background: var(--blue-soft); color: var(--blue); }
+.header-actions .refresh-button svg { width: 18px; height: 18px; stroke-width: 1.8; }
+.header-actions .refresh-button:hover:not(:disabled) { border-color: var(--blue); background: var(--blue); color: #002419; }
+.header-actions .refresh-button:disabled { opacity: 1; cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+  .refresh-button[aria-busy="true"] svg { animation: refresh-spin 1s linear infinite; }
+}
+@keyframes refresh-spin { to { transform: rotate(360deg); } }
 .snapshot-line { margin-top: 14px; font-size: 12px; line-height: 1.5; flex-wrap: wrap; }
 .status-dot { background: var(--blue); }
 .freshness.is-stale { color: var(--warning); }
@@ -685,10 +697,17 @@ summary::marker { color: var(--blue); }
   .main { padding-inline: 25px; }.header-actions { gap: 7px; }
   .analytics-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+@media (max-width: 900px) {
+  .sidebar { flex-wrap: wrap; gap: 0; padding: 0; }
+  .sidebar-brand { width: 100%; min-height: 64px; padding-inline: 20px; }
+  .primary-nav { width: 100%; margin: 0; border-top: 1px solid var(--line); }
+  .nav-link { flex: 1; justify-content: center; min-height: 58px; }
+}
 @media (max-width: 760px) {
   html { scroll-padding-bottom: 20px; }
   .sidebar { position: relative; inset: auto; width: 100%; min-height: 0; display: block; padding: 0; border-top: 0; }
-  .sidebar .brand { display: flex; width: fit-content; min-height: 64px; margin-left: 18px; }
+  .sidebar-brand { padding-inline: 18px; }
+  .sidebar .brand { display: flex; width: fit-content; min-height: 44px; margin: 0; }
   .brand > span:last-child { display: inline; }.workspace-label, .sidebar-bottom { display: none; }
   .primary-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; width: 100%; margin: 0; border-top: 1px solid var(--line); }
   .nav-link { display: flex; flex-direction: column; min-height: 58px; padding: 7px 1px 6px; gap: 3px; font-size: 11px; white-space: nowrap; border-bottom-width: 2px; }
@@ -715,8 +734,8 @@ summary::marker { color: var(--blue); }
   .overview-links { grid-template-columns: 1fr; }.page-footer { display: block; }
 }
 @media (max-width: 440px) {
-  .main { padding-inline: 16px; }.sidebar .brand { margin-left: 16px; }
-  .header-actions { flex-wrap: wrap; }.active-agents { order: 3; flex-basis: 100%; }.dashboard-home { order: 1; }#refresh-button { order: 2; }
+  .main { padding-inline: 16px; }.sidebar-brand { padding-inline: 16px; }
+  .header-actions { flex-wrap: wrap; }.active-agents { order: 3; flex-basis: 100%; }#refresh-button { order: 2; }
   .period-control { flex: 1; }.period-control .segmented { width: 100%; }.period-control .segmented button { flex: 1; padding-inline: 7px; }
   .model-control { flex-basis: 100%; min-width: 0; }
   #overview-page .metric, #overview-page .metric:first-child, #overview-page .metric:last-child, #overview-page .metric:nth-child(4) { grid-column: 1 / -1; min-height: 0; padding: 17px; }

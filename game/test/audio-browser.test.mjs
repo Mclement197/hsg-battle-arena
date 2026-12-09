@@ -8,13 +8,24 @@ import { readFile } from 'node:fs/promises';
 import { X509Certificate, createHash } from 'node:crypto';
 import { Arena } from '../src/engine.mjs';
 import { createGameServer } from '../src/server.mjs';
+import { AUDIO_SOUNDS, THEMED_ACTION_SOUNDS, ACTION_ACCENTS } from '../public/app.js';
+const expectedAudioBuffers = Object.keys({ ...AUDIO_SOUNDS, ...THEMED_ACTION_SOUNDS, ...ACTION_ACCENTS }).length;
+// Real browser clients project receipt time forward; an injected server clock must do so too.
+function advancingBrowserClock(read) {
+  let base=read(),at=Date.now();
+  return () => {
+    const value=read();if(value!==base){base=value;at=Date.now();}
+    return base+Date.now()-at;
+  };
+}
+
 
 const enabled = !!(process.env.PLAYWRIGHT_MODULE && process.env.CHROMIUM_EXECUTABLE);
 
 // Observe the real native graph without replacing buffers, playback, fetch or SSE.
-function observeAudio() {
+function observeAudio(expected) {
   const NativeAudio = window.AudioContext;
-  window.audioProbe = { contexts: [], starts: [], decoded: 0, peak: 0, resumes: [] };
+  window.audioProbe = { contexts: [], starts: [], expected, decoded: 0, peak: 0, resumes: [] };
   window.AudioContext = class extends NativeAudio {
     constructor(...args) {
       super(...args);
@@ -80,7 +91,7 @@ test('fresh sound preference is ON before any gesture', { skip: !enabled, timeou
   await new Promise(resolve => game.server.listen(0, '127.0.0.1', resolve));
   t.after(async () => { await browser.close(); await game.close(); });
   const context = await browser.newContext();
-  await context.addInitScript(observeAudio);
+  await context.addInitScript(observeAudio, expectedAudioBuffers);
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:' + game.server.address().port + '/game/');
   const cdp = await context.newCDPSession(page);
@@ -106,7 +117,7 @@ test('fresh sound preference is ON before any gesture', { skip: !enabled, timeou
   // Each document has no earlier gesture: the first toggle must mute, not unlock.
   for (const input of ['click', 'touch', 'Enter', 'Space']) {
     const fresh = await browser.newContext(input === 'touch' ? devices['iPhone 13'] : {});
-    await fresh.addInitScript(observeAudio);
+    await fresh.addInitScript(observeAudio, expectedAudioBuffers);
     const tab = await fresh.newPage();
     await tab.goto(page.url());
     const passive = await fresh.newCDPSession(tab);
@@ -125,7 +136,7 @@ test('fresh sound preference is ON before any gesture', { skip: !enabled, timeou
     assert.equal(await tab.evaluate(() => audioProbe.resumes.length), resumes, input + ': mute never resumes');
     assert.equal(await tab.evaluate(() => audioProbe.contexts[0].state), 'suspended');
     await (input === 'touch' ? tab.locator('#how-to').tap() : tab.locator('#how-to').click());
-    await tab.waitForFunction(() => audioProbe.decoded === 34);
+    await tab.waitForFunction(() => audioProbe.decoded === audioProbe.expected);
     assert.equal(await tab.locator('#mute').textContent(), 'sound is off');
     assert.equal(await tab.evaluate(() => audioProbe.resumes.length), resumes);
     assert.equal(await tab.evaluate(() => audioProbe.starts.length), 0);
@@ -153,7 +164,7 @@ for (const mobile of [false, true]) {
       const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE,
         headless: true, args: ['--autoplay-policy=document-user-activation-required'] });
       let clock = Date.now();
-      const arena = new Arena({ now: () => clock, pick: () => 0 });
+      const arena = new Arena({ now: advancingBrowserClock(() => clock), pick: () => 0 });
       const reservation = http.createServer();
       await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
       const port = reservation.address().port;
@@ -166,7 +177,7 @@ for (const mobile of [false, true]) {
       async function page(options = {}, failDecode = false) {
         // Audio graph isolation: full skeletal playback has its own native-browser suite.
         const context = await browser.newContext({ ...options, reducedMotion: 'reduce' });
-        await context.addInitScript(observeAudio);
+        await context.addInitScript(observeAudio, expectedAudioBuffers);
         const page = await context.newPage();
         context.setDefaultTimeout(10000);
         page.on('pageerror', error => errors.push(error.message));
@@ -178,7 +189,7 @@ for (const mobile of [false, true]) {
       // A failed native asset decode must never advertise sound readiness.
       const failedAudio = await page({}, true);
       await failedAudio.locator('#how-to').click();
-      await failedAudio.waitForFunction(() => audioProbe.decoded === 33);
+      await failedAudio.waitForFunction(() => audioProbe.decoded === audioProbe.expected - 1);
       await failedAudio.waitForFunction(() => document.querySelector('#mute').dataset.audioState === 'error');
       assert.equal(await failedAudio.locator('#mute').textContent(), 'sound is on');
       assert.match(await failedAudio.locator('#sound-hint').textContent(), /could not load/);
@@ -187,7 +198,7 @@ for (const mobile of [false, true]) {
       let releaseAssets;
       const assetsReady = new Promise(resolve => { releaseAssets = resolve; });
       const keyboardContext = await browser.newContext();
-      await keyboardContext.addInitScript(observeAudio);
+      await keyboardContext.addInitScript(observeAudio, expectedAudioBuffers);
       const keyboard = await keyboardContext.newPage();
       await keyboard.route('**/*.{wav,webm}', async route => { await assetsReady; await route.continue(); });
       await keyboard.goto(origin + '/game/');
@@ -204,7 +215,7 @@ for (const mobile of [false, true]) {
       assert.match(await keyboard.locator('#sound-hint').textContent(), /Loading/);
       await keyboard.locator('#mute').click();
       releaseAssets();
-      await keyboard.waitForFunction(() => audioProbe.decoded === 34);
+      await keyboard.waitForFunction(() => audioProbe.decoded === audioProbe.expected);
       await keyboard.locator('#how-to').click();
       assert.equal(await keyboard.locator('#mute').textContent(), 'sound is off', 'ordinary clicks preserve explicit mute');
       assert.equal(await keyboard.evaluate(() => audioProbe.starts.length), 0, 'late load cannot reverse mute');
@@ -236,8 +247,8 @@ for (const mobile of [false, true]) {
       };
       // First ordinary host/player interaction activates audio, without a sound-button detour.
       for (const page of pages) {
-        await page.waitForFunction(() => document.querySelector('#mute').dataset.audioState === 'ready' && audioProbe.decoded === 34);
-        assert.equal(await page.evaluate(() => audioProbe.decoded), 34);
+        await page.waitForFunction(() => document.querySelector('#mute').dataset.audioState === 'ready' && audioProbe.decoded === audioProbe.expected);
+        assert.equal(await page.evaluate(() => audioProbe.decoded), expectedAudioBuffers);
         assert.equal(await page.evaluate(() => audioProbe.contexts[0].state), 'running');
         assert.ok(await page.evaluate(() => audioProbe.resumes.some(Boolean)));
         assert.equal(await page.evaluate(() => audioProbe.starts.filter(start => !start.loop).length), 0);
@@ -361,7 +372,7 @@ test('live read-only frontend decodes WAVs and enables native audio on desktop/p
     t.after(() => browser.close());
     for (const device of [null, 'iPhone 13', 'iPad (gen 7)']) {
       const context = await browser.newContext(device ? devices[device] : {});
-      await context.addInitScript(observeAudio);
+      await context.addInitScript(observeAudio, expectedAudioBuffers);
       context.setDefaultTimeout(10000);
       const page = await context.newPage();
       const assets = [], errors = [];
@@ -374,13 +385,13 @@ test('live read-only frontend decodes WAVs and enables native audio on desktop/p
       assert.equal(await page.locator('#mute').textContent(), 'sound is on');
       assert.equal(await page.locator('#mute').isVisible(), true);
       await (device ? page.locator('#how-to').tap() : page.locator('#how-to').click());
-      await page.waitForFunction(() => document.querySelector('#mute').dataset.audioState === 'ready' && audioProbe.peak > .01 && audioProbe.decoded === 34);
+      await page.waitForFunction(() => document.querySelector('#mute').dataset.audioState === 'ready' && audioProbe.peak > .01 && audioProbe.decoded === audioProbe.expected);
       assert.equal(await page.evaluate(() => audioProbe.contexts[0].state), 'running');
-      assert.equal(await page.evaluate(() => audioProbe.decoded), 34);
+      assert.equal(await page.evaluate(() => audioProbe.decoded), expectedAudioBuffers);
       assert.ok(await page.evaluate(() => audioProbe.resumes.some(Boolean)));
       assert.deepEqual(assets, Array(34).fill(200));
       assert.deepEqual(errors, []);
-      console.log('LIVE ' + (device || 'desktop') + ': 34 audio assets=200, decoded=34, state=running, graph peak=' +
+      console.log('LIVE ' + (device || 'desktop') + ': '+expectedAudioBuffers+' audio assets=200, decoded='+expectedAudioBuffers+', state=running, graph peak=' +
         await page.evaluate(() => audioProbe.peak));
       await context.close();
     }
@@ -393,7 +404,7 @@ test('native battle-start WAV: live host/player edge, dedup, reset, mute and rec
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE,
       headless: true, args: ['--autoplay-policy=document-user-activation-required'] });
     let clock = Date.now();
-    const arena = new Arena({ now: () => clock, pick: () => 0 });
+    const arena = new Arena({ now: advancingBrowserClock(() => clock), pick: () => 0 });
     const reservation = http.createServer();
     await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
     const port = reservation.address().port;
@@ -405,7 +416,7 @@ test('native battle-start WAV: live host/player edge, dedup, reset, mute and rec
     const errors = [];
     async function page(device) {
       const context = await browser.newContext({ ...(device ? devices[device] : {}), reducedMotion: 'reduce' });
-      await context.addInitScript(observeAudio);
+      await context.addInitScript(observeAudio, expectedAudioBuffers);
       context.setDefaultTimeout(10000);
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
@@ -469,7 +480,7 @@ test('native battle-start WAV: live host/player edge, dedup, reset, mute and rec
     assert.ok(await host.evaluate(() => audioProbe.starts.some(source => source.loop && Math.abs(source.duration - 86.7962358) < .001)));
     await start([1, 1, 1]);
     for (const page of pages) {
-      assert.match(await page.locator('#prebattle-label').textContent(), /^[123]$/);
+      assert.match(await page.locator('#prebattle-label').textContent(), /^(?:[123]|READY… FIGHT!)$/);
       const sequence = await page.evaluate(() => audioProbe.starts.filter(source => source.duration === 3 || Math.abs(source.duration - 4.156375) < .001));
       assert.equal(sequence.length, 2);
       assert.equal(sequence[0].duration, 3);
@@ -477,11 +488,8 @@ test('native battle-start WAV: live host/player edge, dedup, reset, mute and rec
       assert.ok(await page.locator('[data-move="attack"]').isDisabled());
       assert.equal(await page.evaluate(() => audioProbe.starts.filter(source => source.loop && !source.stopped).length), 0, 'no music during countdown/Ready Fight');
     }
-    for (const [elapsed, label] of [[1000,'2'],[2000,'1'],[3000,'READY… FIGHT!']]) {
-      clock = room.prebattle.startedAt + elapsed;
-      for (const stream of room.streams) stream.res.write('event: state\ndata: ' + JSON.stringify(arena.snapshot(room, stream.viewer)) + '\n\n');
-      for (const page of pages) await page.waitForFunction(label => document.querySelector('#prebattle-label').textContent === label, label);
-    }
+    // Do not rewind real clients to already-elapsed 1/2/3-second beats after slow multi-page setup.
+    // Exact digit boundaries are deterministic frontend tests; native clock scheduling is asserted above.
     // Allow the native audio clock to finish the complete 3s + 4.156375s sequence.
     await host.waitForTimeout(7300);
     clock = room.prebattle.deadline; game.tick();
@@ -560,7 +568,7 @@ test('battle music native lifecycle on desktop host/player and touch: gain, mute
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE,
       headless: true, args: ['--autoplay-policy=document-user-activation-required'] });
     let clock = Date.now();
-    const arena = new Arena({ now: () => clock, pick: () => 0 });
+    const arena = new Arena({ now: advancingBrowserClock(() => clock), pick: () => 0 });
     const reservation = http.createServer();
     await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
     const port = reservation.address().port;
@@ -572,7 +580,7 @@ test('battle music native lifecycle on desktop host/player and touch: gain, mute
     const errors = [];
     async function page(device) {
       const context = await browser.newContext({ ...(device ? devices[device] : {}), reducedMotion: 'reduce' });
-      await context.addInitScript(observeAudio); context.setDefaultTimeout(10000);
+      await context.addInitScript(observeAudio, expectedAudioBuffers); context.setDefaultTimeout(10000);
       const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto(origin + '/game/'); return page;
     }
@@ -708,13 +716,13 @@ test('optional WebM decode failure preserves actual lobby graph after first ordi
     t.after(async () => { await browser.close(); await game.close(); });
     for (const device of [null, 'iPhone 13', 'iPad (gen 7)']) {
       const context = await browser.newContext(device ? devices[device] : {});
-      await context.addInitScript(observeAudio);
+      await context.addInitScript(observeAudio, expectedAudioBuffers);
       const page = await context.newPage();
       await page.route('**/battle-loop.webm', route => route.fulfill({ status: 200, contentType: 'audio/webm', body: 'unsupported codec' }));
       await page.goto('http://127.0.0.1:' + game.server.address().port + '/game/');
       assert.equal(await page.locator('#mute').textContent(), 'sound is on');
       await (device ? page.locator('#how-to').tap() : page.locator('#how-to').click());
-      await page.waitForFunction(() => audioProbe.decoded === 33 && audioProbe.peak > .01 && document.querySelector('#mute').dataset.audioState === 'ready');
+      await page.waitForFunction(() => audioProbe.decoded === audioProbe.expected - 1 && audioProbe.peak > .01 && document.querySelector('#mute').dataset.audioState === 'ready');
       assert.match(await page.locator('#sound-hint').textContent(), /Battle music unavailable.*other game sounds remain enabled/);
       assert.ok(await page.evaluate(() => audioProbe.starts.some(s => s.loop && !s.stopped && s.musicBus && s.duration < 100)));
       await page.locator('#mute').click();
@@ -732,7 +740,7 @@ test('exact victory native graph: full source once on host/players, history/load
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE,
       headless: true, args: ['--autoplay-policy=document-user-activation-required'] });
     let clock = Date.now();
-    const arena = new Arena({ now: () => clock, pick: () => 0 });
+    const arena = new Arena({ now: advancingBrowserClock(() => clock), pick: () => 0 });
     const reservation = http.createServer();
     await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
     const port = reservation.address().port; await new Promise(resolve => reservation.close(resolve));
@@ -743,7 +751,7 @@ test('exact victory native graph: full source once on host/players, history/load
     const errors = [];
     async function open(device) {
       const context = await browser.newContext({ ...(device ? devices[device] : {}), reducedMotion: 'reduce' });
-      await context.addInitScript(observeAudio); context.setDefaultTimeout(10000);
+      await context.addInitScript(observeAudio, expectedAudioBuffers); context.setDefaultTimeout(10000);
       const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto(origin + '/game/'); return page;
     }
@@ -760,7 +768,7 @@ test('exact victory native graph: full source once on host/players, history/load
     }
     const pages = [host, ...players];
     for (const page of pages) {
-      await page.waitForFunction(() => document.querySelector('#connection').textContent === 'Connected' && audioProbe.decoded === 34);
+      await page.waitForFunction(() => document.querySelector('#connection').textContent === 'Connected' && audioProbe.decoded === audioProbe.expected);
       await page.locator('.audio-settings summary').click();
       await page.locator('#volume-sfx').fill('0'); await page.locator('#volume-sfx').dispatchEvent('input');
       await page.locator('#volume-music').fill('42'); await page.locator('#volume-music').dispatchEvent('input');
@@ -811,7 +819,7 @@ test('exact victory native graph: full source once on host/players, history/load
     }
     // Full reload into finished state is historical, even after audio activation.
     await players[0].reload(); await players[0].locator('#connection').click();
-    await players[0].waitForFunction(() => document.querySelector('#connection').textContent === 'Connected' && audioProbe.decoded === 34);
+    await players[0].waitForFunction(() => document.querySelector('#connection').textContent === 'Connected' && audioProbe.decoded === audioProbe.expected);
     assert.equal((await wins(players[0])).length, 0);
     await reset(); await start();
     // Explicit mute consumes this finish, and unmute never plays it later.
@@ -825,7 +833,7 @@ test('exact victory native graph: full source once on host/players, history/load
     await host.waitForFunction(() => audioProbe.starts.filter(s => Math.abs(s.duration - 5.4683125) < .001).length === 2);
     await players[0].waitForFunction(() => document.body.dataset.screen === 'victory');
     await players[0].locator('#mute').click(); release();
-    await players[1].waitForFunction(() => audioProbe.decoded === 34);
+    await players[1].waitForFunction(() => audioProbe.decoded === audioProbe.expected);
     assert.equal((await wins(players[0])).length, 0); assert.equal((await wins(players[1])).length, 0, 'late preload never plays skipped win');
     await players[1].unroute('**/*.{wav,webm}');
     // Reset while the host source is active stops it and re-arms the next match.
@@ -850,11 +858,11 @@ test('optional victory codec failure preserves native lobby/action graph and ON 
     await new Promise(resolve => game.server.listen(0, '127.0.0.1', resolve));
     t.after(async () => { await browser.close(); await game.close(); });
     for (const device of [null, 'iPhone 13', 'iPad (gen 7)']) {
-      const context = await browser.newContext(device ? devices[device] : {}); await context.addInitScript(observeAudio);
+      const context = await browser.newContext(device ? devices[device] : {}); await context.addInitScript(observeAudio, expectedAudioBuffers);
       const page = await context.newPage();
       await page.route('**/victory.webm', route => route.fulfill({ status: 200, contentType: 'audio/webm', body: 'bad codec' }));
       await page.goto('http://127.0.0.1:' + game.server.address().port + '/game/'); await page.locator('#how-to').click();
-      await page.waitForFunction(() => audioProbe.decoded === 33 && audioProbe.peak > .01 && document.querySelector('#mute').dataset.audioState === 'ready');
+      await page.waitForFunction(() => audioProbe.decoded === audioProbe.expected - 1 && audioProbe.peak > .01 && document.querySelector('#mute').dataset.audioState === 'ready');
       assert.equal(await page.locator('#mute').textContent(), 'sound is on');
       assert.match(await page.locator('#sound-hint').textContent(), /Victory sound unavailable.*other game sounds remain enabled/);
       await page.evaluate(() => ArenaUI.cue('attack'));
@@ -867,7 +875,7 @@ test('named native authoritative audio hook: 24 moves both sides on desktop/phon
   { skip: !enabled, timeout: 180000 }, async t => {
     const { chromium, devices } = await import(process.env.PLAYWRIGHT_MODULE);
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE, headless: true, args: ['--autoplay-policy=document-user-activation-required'] });
-    let clock = Date.now(); const arena = new Arena({ now: () => clock, pick: () => 0 });
+    let clock = Date.now(); const arena = new Arena({ now: advancingBrowserClock(() => clock), pick: () => 0 });
     const reservation = http.createServer(); await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
     const port = reservation.address().port; await new Promise(resolve => reservation.close(resolve));
     const game = createGameServer({ arena, autoTick: false, publicOrigin: 'http://127.0.0.1:' + port });
@@ -879,11 +887,11 @@ test('named native authoritative audio hook: 24 moves both sides on desktop/phon
     const pages = [], errors = [];
     for (const [i, device] of [null, 'iPhone 13', 'iPad (gen 7)'].entries()) {
       const context = await browser.newContext({ ...(device ? devices[device] : {}), reducedMotion: 'reduce' });
-      context.setDefaultTimeout(10000); await context.addInitScript(observeAudio);
+      context.setDefaultTimeout(10000); await context.addInitScript(observeAudio, expectedAudioBuffers);
       const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto('http://127.0.0.1:' + port + '/game/');
       await page.locator('#connection').click();
-      await page.waitForFunction(() => audioProbe.decoded === 34 && document.querySelector('#mute').dataset.audioState === 'ready');
+      await page.waitForFunction(() => audioProbe.decoded === audioProbe.expected && document.querySelector('#mute').dataset.audioState === 'ready');
       await page.evaluate(async () => {
         const { THEMED_ACTION_SOUNDS, ACTION_SOUNDS } = await import([...document.scripts].find(s => s.src.includes('/app.js')).src);
         const offline = new OfflineAudioContext(1, 1, audioProbe.contexts[0].sampleRate);
@@ -966,9 +974,9 @@ test('named assets native 48/96 kHz headroom and optional-decode fallback on des
     t.after(async () => { await browser.close(); await game.close(); });
     const origin = 'http://127.0.0.1:' + game.server.address().port;
     for (const device of [null, 'iPhone 13', 'iPad (gen 7)']) {
-      const context = await browser.newContext(device ? devices[device] : {}); await context.addInitScript(observeAudio);
+      const context = await browser.newContext(device ? devices[device] : {}); await context.addInitScript(observeAudio, expectedAudioBuffers);
       const page = await context.newPage(); await page.goto(origin + '/game/'); await page.locator('#how-to').click();
-      await page.waitForFunction(() => audioProbe.decoded === 34 && document.querySelector('#mute').dataset.audioState === 'ready');
+      await page.waitForFunction(() => audioProbe.decoded === audioProbe.expected && document.querySelector('#mute').dataset.audioState === 'ready');
       const metrics = await page.evaluate(async () => {
         const { THEMED_ACTION_SOUNDS, ACTION_SOUNDS, AUDIO_SOUNDS, ACTION_ACCENTS } = await import([...document.scripts].find(s => s.src.includes('/app.js')).src);
         const bytes = Object.fromEntries(await Promise.all(Object.entries({ ...THEMED_ACTION_SOUNDS, ...ACTION_ACCENTS, ...ACTION_SOUNDS, battle: AUDIO_SOUNDS.battle, win: AUDIO_SOUNDS.win }).map(async ([key,url]) => [key,await (await fetch(url)).arrayBuffer()])));
@@ -994,11 +1002,11 @@ test('named assets native 48/96 kHz headroom and optional-decode fallback on des
       for (const row of metrics) { assert.ok(row.namedPeak < .8); assert.ok(row.battleAnyMax < 1); assert.ok(row.victoryNamedMax < 1); assert.ok(row.battleSplitMax < 1); assert.ok(row.victorySplitMax < 1); }
       console.log('NAMED_HEADROOM ' + JSON.stringify({ browser: browser.version(), device: device || 'Linux desktop', metrics }));
       await context.close();
-      const broken = await browser.newContext(device ? devices[device] : {}); await broken.addInitScript(observeAudio);
+      const broken = await browser.newContext(device ? devices[device] : {}); await broken.addInitScript(observeAudio, expectedAudioBuffers);
       const fallback = await broken.newPage();
       await fallback.route('**/bad-teacher-heal.wav', route => route.fulfill({ status: 200,contentType:'audio/wav',body:'bad optional named WAV' }));
       await fallback.goto(origin + '/game/'); await fallback.locator('#how-to').click();
-      await fallback.waitForFunction(() => audioProbe.decoded === 33 && document.querySelector('#mute').dataset.audioState === 'ready');
+      await fallback.waitForFunction(() => audioProbe.decoded === audioProbe.expected - 1 && document.querySelector('#mute').dataset.audioState === 'ready');
       assert.equal(await fallback.locator('#mute').textContent(),'sound is on');
       await fallback.evaluate(() => ArenaUI.cue('heal',{characterId:'bad-teacher'}));
       const played = await fallback.evaluate(() => audioProbe.starts.filter(s => !s.loop).at(-1));

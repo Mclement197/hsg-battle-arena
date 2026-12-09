@@ -1,9 +1,9 @@
 {
-  "approval_message": "1562422528964690053",
-  "approved_concept": "Festival-techno 150BPM,2.2s,selected Puck voice",
+  "approval_message": "1577248105081081907",
+  "approved_concept": "Nightclub techno146BPM; exact2.2s approved local preview, stock Puck unchanged",
   "author": "OpenClaw game-sound-designer",
-  "date": "2026-10-21",
-  "music": "Original procedural synthesis, no external music sample/recording/melody quoted; maintainers determine original contribution distribution terms; no CC0 claim.",
+  "date": "2026-12-01",
+  "music": "New original close-room nightclub synthesis by OpenClaw game-sound-designer,2026-12-01. No external samples/melodies or reused festival instrumental. Original-contribution distribution terms for maintainers; no CC0 assertion.",
   "voice": {
     "provider": "Official public hexgrad/Kokoro-TTS CPU demo",
     "model": "hexgrad/Kokoro-82M v1.0",
@@ -38,59 +38,115 @@
     "cost_usd": 0,
     "rerendered_online_for_implementation": false
   },
-  "bed_sha256": "5aceed8c434be8f170b99694282ed60c51bbb0acb2786f195a9f7b88137591e6",
-  "accent_sha256": "4d81c6ef373ee164caba24fadf74923acf79c0de7762adfafe98bc3a75f365ea",
-  "approved_preview_sha256": "60e83602d7972900f8e38d4180c44caff64a521087ed989e4c6b9527c2d85045",
+  "bed_sha256": "0e45d6e0290885cc3457ca147b43c1b8474997f9cb4eb9f5c0d9baa2b490661a",
+  "accent_sha256": "be1013a0b9559b00f14d1114922d5602c6e1d624b630fd54d517e3dcd0ca81c0",
+  "approved_preview_sha256": "a4f0b61a7b82b40fa6c9c16b982e55a673f2a83132031c00b245eed377d0597a",
   "settings": {
-    "bpm": 150.0,
-    "drop_ms": 876.0,
-    "voice_onset_ms": 100,
-    "voice_end_ms": 758.2083333333334,
-    "marker_ms": 1276,
-    "marker_duration_ms": 320,
-    "master_gain": 0.6914083608294347,
-    "voice_waveform_max_float_error": 1.1102230246251565e-16,
-    "voice_gain_total": 0.5254703542303704,
-    "source_voice_sha256": "3fe1c9b530c4da9738e03effc466745841579f1f8c550312fe0a499265f33013",
-    "preview": {
-      "frames": 52800,
-      "duration_ms": 2200.0,
-      "peak": 0.573150634765625,
-      "peak_dbfs": -4.834624445470441,
-      "rms_dbfs": -19.122128540588037,
-      "clipped_samples": 0,
-      "first_last_sample": [
-        0,
-        0
-      ]
-    },
-    "bed": {
-      "frames": 52800,
-      "duration_ms": 2200.0,
-      "peak": 0.573150634765625,
-      "peak_dbfs": -4.834624445470441,
-      "rms_dbfs": -19.963539936260155,
-      "clipped_samples": 0,
-      "first_last_sample": [
-        0,
-        0
-      ]
-    },
-    "accent": {
-      "frames": 7680,
-      "duration_ms": 320.0,
-      "peak": 0.54681396484375,
-      "peak_dbfs": -5.243208054098324,
-      "rms_dbfs": -18.485647703777357,
-      "clipped_samples": 0,
-      "first_last_sample": [
-        0,
-        0
-      ]
-    },
-    "stem_peak_sum": 1.119964599609375,
-    "accent_exact_pcm_recovery": true,
-    "original_melody_recording_or_sample_quoted": false
+    "title": "Dance Off \u2014 Close Room",
+    "bpm": 146,
+    "sample_rate": 24000,
+    "duration_seconds": 2.2,
+    "marker_seconds": 1.276,
+    "marker_duration_seconds": 0.32,
+    "drop_seconds": 0.865041095890411,
+    "seed": 20261201,
+    "voice_source_sha256": "3fe1c9b530c4da9738e03effc466745841579f1f8c550312fe0a499265f33013",
+    "voice_onset_seconds": 0.1,
+    "voice_end_seconds": 0.7582083333333334,
+    "voice_frames_preserved": 15797,
+    "voice_uniform_gain": 0.49342893492778594,
+    "master_gain": 0.6492684126887004,
+    "voice_float_recovery_max_error": 1.1102230246251565e-16,
+    "music_zero_during_entire_voice": true,
+    "exact_integer_stem_reconstruction": true,
+    "raw_finite": true
   },
-  "recomposition": "Integer sum of separately quantized bed and marker at frame30624; exact audition, zero PCM16 LSB error."
+  "recomposition": "Integer sum of separately quantized bed and marker at frame30624; exact audition, zero PCM16 LSB error.",
+  "approved_mp3_sha256": "353d26ccbf07988abbaae95daae2d95991bec1fc0e2cfe20d2a8674b7d0df387",
+  "measurements": {
+    "dance-off-nightclub-preview.wav": {
+      "bytes": 105644,
+      "sha256": "a4f0b61a7b82b40fa6c9c16b982e55a673f2a83132031c00b245eed377d0597a",
+      "frames": 52800,
+      "duration_seconds": 2.2,
+      "channels": 1,
+      "sample_rate": 24000,
+      "format_hex": "0x10002",
+      "all_finite": true,
+      "clipped_samples": 0,
+      "sample_peak_dbfs": -3.484,
+      "cubic_4x_peak_estimate_dbfs": -3.439,
+      "rms_dbfs": -20.279,
+      "dc": -1.1983351273970171e-05,
+      "first_last_sample": [
+        0.0,
+        0.0
+      ],
+      "last_20ms_rms_dbfs": -40.15
+    },
+    "dance-off-nightclub-bed.wav": {
+      "bytes": 105644,
+      "sha256": "0e45d6e0290885cc3457ca147b43c1b8474997f9cb4eb9f5c0d9baa2b490661a",
+      "frames": 52800,
+      "duration_seconds": 2.2,
+      "channels": 1,
+      "sample_rate": 24000,
+      "format_hex": "0x10002",
+      "all_finite": true,
+      "clipped_samples": 0,
+      "sample_peak_dbfs": -5.473,
+      "cubic_4x_peak_estimate_dbfs": -5.473,
+      "rms_dbfs": -21.359,
+      "dc": -1.2008782589074337e-05,
+      "first_last_sample": [
+        0.0,
+        0.0
+      ],
+      "last_20ms_rms_dbfs": -40.15
+    },
+    "dance-off-nightclub-accent.wav": {
+      "bytes": 15404,
+      "sha256": "be1013a0b9559b00f14d1114922d5602c6e1d624b630fd54d517e3dcd0ca81c0",
+      "frames": 7680,
+      "duration_seconds": 0.32,
+      "channels": 1,
+      "sample_rate": 24000,
+      "format_hex": "0x10002",
+      "all_finite": true,
+      "clipped_samples": 0,
+      "sample_peak_dbfs": -3.911,
+      "cubic_4x_peak_estimate_dbfs": -3.865,
+      "rms_dbfs": -18.333,
+      "dc": 1.7484029134114582e-07,
+      "first_last_sample": [
+        0.0,
+        0.0
+      ],
+      "last_20ms_rms_dbfs": -240.0
+    },
+    "dance-off-nightclub-preview.mp3": {
+      "bytes": 36480,
+      "sha256": "353d26ccbf07988abbaae95daae2d95991bec1fc0e2cfe20d2a8674b7d0df387",
+      "frames": 52800,
+      "duration_seconds": 2.2,
+      "channels": 1,
+      "sample_rate": 24000,
+      "format_hex": "0x230082",
+      "all_finite": true,
+      "clipped_samples": 0,
+      "sample_peak_dbfs": -3.891,
+      "cubic_4x_peak_estimate_dbfs": -3.863,
+      "rms_dbfs": -20.725,
+      "dc": -1.2656632048269044e-05,
+      "first_last_sample": [
+        -5.353547862796404e-07,
+        -1.474109012633562e-07
+      ],
+      "last_20ms_rms_dbfs": -40.598
+    }
+  },
+  "generator": "public/assets/audio/generate-dance-off.py; Python stdlib; embedded score/seed20261201; source hash pinned. No default filesystem writes.",
+  "voice_reuse": "Original15797 approved frames retained; only uniform gain .49342893492778594 and PCM16 rounding <=.5LSB. No new voice generation, FX, time/pitch edits or truncation. Existing voice/license evidence retained, not re-fetched.",
+  "supersedes": "festival-provenance-20261021.json; prior record retained for historical evidence.",
+  "implementation_scope": "Only Dance Off stems/generator/provenance/docs, focusedtests and app/index cache URLs; scheduler/timing/gameplay unchanged."
 }

@@ -1,0 +1,26 @@
+# Master — 50sec assembled trailer
+
+## Approved direction and paced edit
+Clip6 approval and master unlock recorded in PROJECT-STATE; user explicitly lifts original30sec limit. Six approved drafts remain unchanged. Original models/arenas/approved Mensa and narrative preserved; no alternative story, generic faces or game-asset edits. Master has six source-based subcompositions plus original approved title/emblem/endcard subcomps. Names1.2sec (long Assessie1.7), PvE/PvP titles2sec, arena labels1.5sec+, arena promise1.9sec, stable endcard4.5sec. Native new hero renders216frames total; exchanges re-cut by anticipation/contact/recovery, not mixedAV slowdowns. Contacts remain1x; fast callbacks0.4sec.
+
+Continuous original seed144 score expanded to120beats/30bars at144BPM; final Dminor resolve45.5sec with tail inside50. Six original untouched independent Kokoro lines once each, native speech speed, no overlapping vocals. Raw score, carved score, sixVOs, actionSFX, transitionSFX and voice-guide retained. Established offline spectral carve + all-voice sidechain; optional canonical helper not installed.
+
+## Known inspection limitation
+view_image attempted actual extracted frame and denied project media path. Prior browser path policy not bypassed; no relocation or shell-image workaround. Aesthetics/semantic legibility/contact quality NOT visually signed off; audio measured NOT heard. Human/coordinator must watch actual MP4/contactsheet and audition. Weakest uninspected points are native prop/hand contact, new longer hero action framing and temporal cadence in retimed establishment/recovery; objective geometry/pixels cannot replace perception.
+
+## Verification
+See evidence/check.json, text-hold-checks.json, frame-coverage.json, artifact-verification.json and loudness.log for final measured outcomes. Initial checks before native completion correctly failed missing hero media, fixed by owned native render completion. Initial audio sidechain output shortened tail by170ms; padded precisely50sec before final checks. Duplicate Ranked/endcard DOM id found by independent recursive coverage audit, fixed only in master copy. No finding hidden.
+
+CLI probe found0.9.29→0.9.33; only new master pin upgraded, explicit version-asserting wrapper prevents silent cache drift. Approved project package pins unchanged. Usage unknown unsupported_harness. CLI warns installed external skill copies stale/missing; installed OpenClaw workflows read directly, none updated outside scope. Motion audit may be disabled in CLI; do not call it an independent motion-craft pass.
+
+## Seam audit detail
+Extra23-sample exact-edge check caught text behind the intentional ivory wipe at11.7sec (seam-ink-0 covers78% of the freshly entering PvE heading for one sampled transition frame). Cover is the authored six-frame transition, not a held overlay defect; narrowly marked the five seam-ink elements data-layout-allow-occlusion, never scene/root or unrelated text. No pixels/timing changed, so ongoing compiled render remains equivalent. Actual encoded before/after frames and sixframe seam strip retained. Initial and final dense findings preserved.
+
+## Final measured result
+Full-quality MP4: renders/hsg_battle_arena_promo_master.mp4,52,836,190bytes,SHA2561b3aca52472b47cedc3f29a7b5fa76312e5cbbb2c56284d1fd66381362ac3409. Actual decoded1500frames/50.000sec/1920×1080/30fps/H.264+AAC. HyperFrames0.9.33 delivery render1m36.5s,beginframe/hardwareIntelArc.
+25-sample full check and23-sample dense seam/name/endcard check PASS: zero lint/runtime/layout/contrast/craft/audio errors or warnings,16/16contrast each. Craft400samples; motion subsystemdisabled0samples, not claimed independent motion pass. Recursive coverage: all1500frames covered by native media or intentional graphics; IDs unique; no blackframes.38native shot windows have changing encoded pixels; sixnew hero renders36/36unique each. Exact authoring/frame manifest and reading checks PASS.
+Full-resolution decoded closing135frames all ONE SHA256pixelhash:4.5sec completely stable endcard. Encoded all-frame320×180comparison0difference. Samplepeak−2.01dBFS,0clipped samples; integrated−21.7LUFS,truepeak−2.0dBFS,LRA3.3LU,last50ms silent (resolvedtail). No duplicate voice/audio sources.
+All8,956frozen prior files byte-identical; sixoriginalVOstems byte-identical. Native sourceblend unchanged. LiveplayURLandliveappHTTP200; liveclientBot/Friend present,Ranked absent. Read-only check,no publicmatch mutated.
+Actualencoded41-frame contact sheet:evidence/final-contact-sheet.jpg,final-frames and HyperFrames92frame beat/seam/phonesnapshot set. Semantic image review blocked as above,audio notheard. Focused keyframes --shot did not resolve nested emblem (reported no animated target),not misreported as proof; plain keyframes JSON and decodedmotion retained.
+
+Attachment copy renders/hsg_battle_arena_promo_discord.mp4:6,331,726bytes,1080p30,1500frames/50.000sec picture. AAC container50.005sec includes5ms codec padding (not missing/extra videoframe). Full master precisely50.000sec retained. Preview finalstatus explicitly stopped; native/render/verification/encode jobs completed. No unmanaged processes. Editable master may be reopened in HyperFrames desktop app.

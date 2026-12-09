@@ -17,7 +17,7 @@ export function addGameUml(snapshot, model) {
   };
   const hasImpact = Boolean(evidence(CONTRACT, 'BattlePresentation.impact'));
   const impactOnPresent = hasImpact && snapshot.source.get(APP)?.presentationCallbacks?.impactOnPresent === true;
-  const completionHook = snapshot.source.get(APP)?.presentationCallbacks?.completeOnComplete === true;
+  const completionHook = Boolean(evidence(CONTRACT, 'BattlePresentation.complete')) && snapshot.source.get(APP)?.presentationCallbacks?.completeOnComplete === true;
   function view(id, name, summary, points) {
     const v = { id, name, type: id, summary, nodes: [], edges: [], modes: GAME_MODES, explanation: points.map(([title, text]) => ({ title, text })), uml: {} };
     model.views.push(v); return v;
@@ -46,7 +46,7 @@ export function addGameUml(snapshot, model) {
   const ui = node(c, 'ui', 'Browser UI + ArenaClient', APP, 'ArenaClient', 'Commands and authenticated Fetch SSE; role-specific phone/host views.');
   const transport = node(c, 'http', 'HTTP/SSE transport', HTTP, 'createGameServer', 'Origin/body/capability validation, JSON commands, 100 ms tick and coalesced SSE snapshots.');
   const arena = node(c, 'arena', 'Arena rules + room memory', ENGINE, 'Arena', 'Owns room state and validates actions; lobby → countdown (7157 ms) → running → finished.');
-  const policy = node(c, 'policy', 'Bot policy', POLICY, 'chooseBotMove', 'Easy/normal/hard strategy, default normal; only legal public combat state enters the policy.');
+  const policy = node(c, 'policy', 'Bot policy', POLICY, 'chooseBotMove', 'Easy/normal/hard strategy, default normal; legal moves and public combat state enter the policy, never private votes. Full-HP healing is excluded.');
   const stats = node(c, 'stats', 'Shared fighter profiles', STATS, 'fighterStats', 'fighterStats(characterId) supplies real combat units to the engine and browser.');
   const presentation = node(c, 'presentation', 'BattlePresentation / Events', CONTRACT, 'BattlePresentation', 'Deduplicates results; stages visible HP without changing authoritative state.');
   const world = node(c, 'world', 'BattleWorld + local assets', WORLD, 'BattleWorld', 'Three.js with local character/arena assets; app audio follows presentation callbacks. onPresent/onComplete affect only the local view.');
@@ -60,10 +60,11 @@ export function addGameUml(snapshot, model) {
   provided('rules', arena, transport, 'Arena methods / snapshot()', HTTP, 'createGameServer', 730, 165);
   edge(c, 'bot-use', arena, policy, 'chooseBotMove() · Bot B only', ENGINE, 'advance');
   edge(c, 'stats-use', arena, stats, 'fighterStats()', ENGINE, 'advance');
+  edge(c, 'policy-stats', policy, stats, 'fighterStats() · tactical policy', POLICY, 'chooseBotMove');
   edge(c, 'roster-use', ui, stats, 'roster stats', APP, 'present');
   edge(c, 'present-use', ui, presentation, 'consume() / view()', APP, 'paintState');
   edge(c, 'world-use', ui, world, 'sync(state)', APP, 'paintState');
-  edge(c, 'local-callback', world, presentation, impactOnPresent ? 'onPresent → impact(); onComplete' : completionHook ? 'onComplete → complete(); visible HP' : 'local presentation callbacks (authored dependency)', APP, 'paintState');
+  if (impactOnPresent || completionHook) edge(c, 'local-callback', world, presentation, impactOnPresent ? 'via app: onPresent → impact()' : 'via app: onComplete → complete()', APP, 'paintState');
   c.uml = { interfaces, positions: {
     [ui?.id]: [35,115], [transport?.id]: [420,115], [arena?.id]: [850,115],
     [presentation?.id]: [35,390], [world?.id]: [420,390], [policy?.id]: [850,390], [stats?.id]: [850,625]
@@ -71,10 +72,10 @@ export function addGameUml(snapshot, model) {
 
   const s = view('sequence', 'UML sequence diagram', 'One real Friend 1v1 host-A attack. Preconditions: configured running room, active A turn, both authenticated SSE clients connected.', [
     ['What it shows', 'A host click submits /play; validation accepts or rejects it. The authoritative tick/request resolves the attack and SSE updates both browsers. Guest B instead submits /vote.'],
-    ['Lecture concept', 'Time runs downward. Lifelines, activation bars, solid calls, dashed returns and an alt fragment distinguish acceptance, rejection and later resolution.'],
+    ['Lecture concept', 'Time runs downward, not to scale. Lifelines, activation bars, solid calls, dashed returns and an alt fragment distinguish acceptance, rejection and later resolution. The server schedules broadcast, not Arena.'],
     ['Why it matters', 'An accepted command is not an optimistic HP change: vote() closes the deadline; advance() alone computes damage and the next turn/winner.'],
     ['Source evidence', 'app.js: solo-move handler/mutate/request/listen; server.mjs: body/getRoom/dispatch/sweep/broadcast/sendState; engine.mjs: play/vote/advance/snapshot. Exact definition links follow.'],
-    ['Trade-off', 'HTTP acknowledgement may precede resolution. Tick timing and coalesced SSE allow intermediate revisions to be skipped; network arrival order is not guaranteed and rendering never pauses the server clock.']
+    ['Trade-off', 'Selected gameplay path, not every transport/rate-limit failure. HTTP acknowledgement may precede resolution; SSE can skip revisions. Network arrival order is not guaranteed; accept() rejects older revisions and rendering never pauses the server clock.']
   ]);
   const required = [[APP,'ArenaClient'],[HTTP,'createGameServer'],[ENGINE,'play'],[ENGINE,'vote'],[ENGINE,'advance'],[ENGINE,'snapshot'],[CONTRACT,'BattlePresentation'],[WORLD,'BattleWorld']];
   if (required.every(([p,n]) => evidence(p,n))) {
@@ -92,23 +93,25 @@ export function addGameUml(snapshot, model) {
     message('reject',engine,http,'[invalid] fields / role / phase / turn / team / cooldown error',375,ENGINE,'vote','return');
     message('http-error',http,host,'400 / 401 / 403 / 409 JSON error; no new attack applied',425,HTTP,'createGameServer','return');
     message('accept',engine,engine,'[valid] votes.set(playerId,attack); deadline = now; revision++',510,ENGINE,'vote');
-    message('snapshot',engine,http,'snapshot(room, viewer) · accepted, not yet resolved',570,ENGINE,'snapshot','return');
-    message('ack',http,host,'HTTP 200 {state} → accept(); HP may still be unchanged',625,APP,'mutate','return');
-    message('tick',http,engine,'Later 100 ms sweep (or next room request) → advance(room)',745,HTTP,'sweep');
-    message('damage',engine,engine,'fighterStats → damage; B.hp -= damage; lastResult/recentResults',805,ENGINE,'advance');
-    message('next',engine,engine,'Open B turn OR finished/winner A if B.hp == 0; revision++',865,ENGINE,'advance');
-    message('changed',engine,http,'changed = true → broadcast(room), coalesced 100 ms',925,HTTP,'broadcast','return');
-    message('sse-host',http,host,'event: state · viewer snapshot → parseFrames → accept',1000,HTTP,'sendState','async');
-    message('sse-guest',http,guest,'event: state · guest snapshot (no guaranteed arrival order)',1060,HTTP,'sendState','async');
-    message('render',host,host,'onState → presentation.consume → paintState / BattleWorld.sync',1130,APP,'paintState');
-    message('impact',host,host,impactOnPresent ? 'onPresent → presentation.impact → health(); onComplete' : completionHook ? 'onComplete → presentation.complete → paintState / visible HP' : 'presentation.complete() commits local HP; callback wiring not verified',1190,CONTRACT,impactOnPresent ? 'BattlePresentation.impact' : 'BattlePresentation.complete');
-    s.uml = { width: 1220, height: 1420, lifelines: [host.id,http.id,engine.id,guest.id], messages,
-      fragments: [{ id:'sequence-alt', label:'alt', guard:'[invalid action]', x:25,y:315,width:1170,height:965, divider:465, secondGuard:'[valid action]' }],
-      activations: [{ lifeline:host.id,y:125,height:555 },{lifeline:http.id,y:190,height:460},{lifeline:engine.id,y:250,height:350},{lifeline:http.id,y:735,height:350},{lifeline:engine.id,y:740,height:195},{lifeline:host.id,y:1110,height:145}],
-      note: 'HTTP acknowledgement may precede resolution; no assumed HTTP/SSE network arrival order. First/reconnected snapshots baseline history, not replay.' };
+    message('snapshot-call',http,engine,'snapshot(room, viewer)',585,ENGINE,'snapshot');
+    message('snapshot',engine,http,'Accepted state; HP not yet resolved',640,ENGINE,'snapshot','return');
+    message('ack',http,host,'HTTP 200 {state} → accept(); HP may still be unchanged',705,APP,'mutate','return');
+    message('tick',http,engine,'Later 100 ms sweep (or next room request) → advance(room)',815,HTTP,'sweep');
+    message('damage',engine,engine,'fighterStats → damage; B.hp -= damage; lastResult/recentResults',905,ENGINE,'advance');
+    message('next',engine,engine,'Open B turn OR finished/winner A if B.hp == 0; revision++',995,ENGINE,'advance');
+    message('changed',engine,http,'advance() returns true (room changed)',1080,ENGINE,'advance','return');
+    message('broadcast',http,http,'sweep/getRoom → broadcast(room); coalesce 100 ms',1160,HTTP,'broadcast');
+    message('sse-host',http,host,'event: state · viewer snapshot → parseFrames → accept',1240,HTTP,'sendState','async');
+    message('sse-guest',http,guest,'event: state · guest snapshot (no guaranteed arrival order)',1300,HTTP,'sendState','async');
+    message('render',host,host,'onState → presentation.consume → paintState / BattleWorld.sync',1380,APP,'paintState');
+    if (impactOnPresent || completionHook) message('impact',host,host,impactOnPresent ? 'onPresent → presentation.impact → health()' : 'onComplete → presentation.complete → paintState / visible HP',1460,CONTRACT,impactOnPresent ? 'BattlePresentation.impact' : 'BattlePresentation.complete');
+    s.uml = { width: 1220, height: 1650, lifelineEnd:1530, noteY:1560, lifelines: [host.id,http.id,engine.id,guest.id], messages,
+      fragments: [{ id:'sequence-alt', label:'alt', guard:'[invalid action]', x:25,y:315,width:1170,height:1210, divider:465, secondGuard:'[valid action]' }],
+      activations: [{ lifeline:host.id,y:125,height:635 },{lifeline:http.id,y:190,height:540},{lifeline:engine.id,y:250,height:415},{lifeline:http.id,y:805,height:530},{lifeline:engine.id,y:810,height:280},{lifeline:host.id,y:1360,height:150}],
+      note: 'HTTP acknowledgement may precede resolution; no assumed HTTP/SSE network arrival order. accept() rejects older revisions. Initial snapshots baseline history, not replay. Command-time broadcast scheduling is elided.' };
   }
 
-  const k = view('class', 'UML class / object model', 'Actual JavaScript classes plus explicitly conceptual «record» shapes. Ownership and multiplicities describe memory, not a new object-oriented redesign.', [
+  const k = view('class', 'UML class / object model', 'Actual JavaScript classes plus explicitly conceptual «record» shapes, with selected fields and operations. Ownership and multiplicities describe memory, not a new object-oriented redesign.', [
     ['What it shows', 'Arena owns rooms; each room owns two TeamState records, players, one optional turn and bounded results. Client presentation classes own separate, never shared, BattleEvents instances.'],
     ['Lecture concept', 'Compartments separate names, fields and operations. Filled diamonds mean ownership; labelled endpoints give multiplicity. «record» boxes are conceptual JS object shapes, without invented methods or inheritance.'],
     ['Why it matters', 'Credentials reference existing Player records, team is an A/B field, and Friend hostPlayer aliases a seat. A browser snapshot is a projection, not the authoritative Room object.'],
@@ -116,8 +119,11 @@ export function addGameUml(snapshot, model) {
     ['Trade-off', 'Plain records and Maps keep the implementation small. Snapshot-derived stats/counts are not stored TeamState fields; roles/modes are values, not subclasses.']
   ]);
   function box(id,label,path,symbol,stereotype,attributes,operations,x,y,w=290) {
+    const operationRows = Math.max(operations.length, 1);
+    // A surviving class must not keep advertising operations deleted from it.
+    operations = operations.map(row => row.split('; ').filter(op => evidence(path,label+'.'+op.replace(/^get /,'').replace('()',''))).join('; ')).filter(Boolean);
     return node(k,id,label,path,symbol,(stereotype === 'record' ? 'Conceptual record shape; no implementation class or methods. ' : 'Actual JavaScript class. ') + 'Fields: ' + attributes.join('; ') + (operations.length ? '. Operations: ' + operations.join('; ') : ''),
-      {stereotype,attributes,operations,x,y,width:w,height:52+attributes.length*21+Math.max(operations.length,1)*21});
+      {stereotype,attributes,operations,x,y,width:w,height:52+attributes.length*21+operationRows*21});
   }
   const a=box('arena','Arena',ENGINE,'Arena','class',['rooms: Map<roomId, Room>','now, pick: injected functions','maxRooms=50; maxPlayers=200'],['create(); enableFriend(); enableBot()','join(); authenticate(); configure()','start(); reset(); play(); vote()','advance(); snapshot()'],30,35);
   const room=box('room','Room',ENGINE,'create','record',['id; mode; arenaId; revision','phase; match; winner','players; credentials; hostPlayer?','teams; turn?; prebattle?','lastResult?; recentResults[0..8]','streams; mutationRates','recentReactions; reactionTimes'],[],435,35,330);
@@ -142,6 +148,6 @@ export function addGameUml(snapshot, model) {
   relation('credentials',room,player,'credentials / hostPlayer alias','1','0..*','association');
   edge(k,'presentation-events',pres,events,'events',CONTRACT,'BattlePresentation.reset',{kind:'composition',fromMultiplicity:'0..1',toMultiplicity:'1'});
   edge(k,'world-events',bw,events,'separate events instance',WORLD,'BattleWorld',{kind:'composition',fromMultiplicity:'0..1',toMultiplicity:'1'});
-  edge(k,'client-view',client,pres,'onState(state)',APP,'paintState');
+  edge(k,'client-view',client,pres,'onState → consume()',APP,'ArenaClient.accept');
   k.uml = {width:1280,height:1360, ownershipConstraint: 'Each BattleEvents instance has exactly one owner: BattlePresentation OR BattleWorld, never both.'};
 }

@@ -44,7 +44,7 @@ test('tableau and fresh fallback emit both once; expired fallback emits neither'
  const f=fixture(),e={...f.accept(1),startedAt:performance.now()-2300};f.cue.present(e,{fallback:true});assert.equal(f.played.length,0);
 });
 
-test('extracted festival marker is reproducible and bed matches approved marker-free source',async()=>{
+test('approved nightclub marker is reproducible and bed matches approved marker-free source',async()=>{
  const bed=await readFile(new URL('../public/assets/audio/trischli-warrior-attack.wav',import.meta.url));
  const stem=await readFile(new URL('../public/assets/audio/trischli-warrior-attack-accent.wav',import.meta.url));
  assert.deepEqual(stem,buildDanceOffAccent());assert.equal(stem.length,15404);
@@ -53,7 +53,7 @@ test('extracted festival marker is reproducible and bed matches approved marker-
  assert.ok(peak>.2);
  // Kick/bass share low harmonics: projection is not a duplicate detector for this arrangement.
  // Exact approved bed identity rejects embedding/doubling ANY marker samples instead.
- assert.equal(createHash('sha256').update(bed).digest('hex'),'5aceed8c434be8f170b99694282ed60c51bbb0acb2786f195a9f7b88137591e6');
+ assert.equal(createHash('sha256').update(bed).digest('hex'),'0e45d6e0290885cc3457ca147b43c1b8474997f9cb4eb9f5c0d9baa2b490661a');
 });
 test('missing either stem freezes generic selection; later decode cannot upgrade that event',()=>{
  const audio=Object.create(ActionAudio.prototype);audio.buffers=new Map([[key,{}],['attack',{}]]);

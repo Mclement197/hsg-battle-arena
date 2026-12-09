@@ -1,0 +1,11 @@
+# Clip5 asset ledger
+- `assets/renders/0000.png`–`0074.png`, `native-faceoff.mp4`: local Blender5.0.1 EEVEE24sample original Luca/Bad Teacher native weighted surfaces and native actions, read-only source `../../game/art/characters/v2/hsg-characters-v2.blend` (SHA25666c2563fe1e7bde2fd763201cb797c24da6e18d27c62bfec0184b89d583da1fe). Abstract stage added only inside in-memory promo scene; no arena file generated or game edited.
+- Golden Chalk: local original promo cylinder attached to original right.hand bone tail for requested chalk-ready insert. Native Luca source surfaces have no chalk object; not falsely claimed native chalk geometry. Bad Teacher red pen/nib are actual original joined source regions. No projectile or new mechanics shown.
+- `clip4-beam.png`: decoded frame149 of user-approved Clip4, for true incoming backing, not changed in source project.
+- Emblem/shards: original six-triangle SVG in editable graphics scene, explicitly trailer graphic, not an in-game badge. Six established character accent colors. No AI assets or external stock.
+- Font: reused bundled DejaVu Sans Condensed Bold + existing license. GSAP reused existing local licensed project asset.
+- `announcer.wav`: existing local Kokoro am_michael speed1.1, exact authorized line, duration1.770667s.
+- Raw score: original local deterministic144BPM global20–25s at48kHz, continuous oscillator/RNG phase independently reproduces approved prior raw15–20s bytes.
+- `music-carved.wav`: same approved prior offline spectrum carve + voice-driven compressor method, raw stem kept. Canonical helper requires missing @hyperframes/core; no dependency installed.
+- `action-effects.wav`,`transition-effects.wav`: local original synthesis, no game SFX edited/replaced.
+- No paid credits, generated replacement fighters, downloaded stock, releases or external publication.

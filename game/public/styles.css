@@ -507,6 +507,29 @@ body[data-screen=battle] #host-reactions{flex:none;z-index:6;min-height:48px;pad
 @media(prefers-reduced-motion:no-preference){.reaction-float{animation:reaction-rise 2s ease-out forwards}@keyframes reaction-rise{0%{opacity:0;transform:translateY(16px) scale(.7)}15%{opacity:1;transform:translateY(0) scale(1.12)}75%{opacity:1}100%{opacity:0;transform:translateY(-18px) scale(1)}}}
 @media(max-width:500px){.reaction-bar{gap:.15rem;padding:.2rem}.reaction-bar-label{display:none}.reaction-buttons{width:100%;justify-content:space-between}.reaction-buttons button{min-width:0;flex:1;font-size:1.15rem}.fight-stage>.reaction-floats{top:35%;width:35%;height:28%}.fight-stage>.reaction-floats[data-team=A]{left:3%}.fight-stage>.reaction-floats[data-team=B]{right:3%}}
 
+/* Short landscape keeps the existing scene and commands side by side.
+   A fixed scene row cannot be flex-shrunk away by the stacked mobile HUD. */
+@media(max-height:430px) and (orientation:landscape){
+ body[data-screen=player] .player-screen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 105px auto auto auto;gap:4px 12px;width:100%;max-width:1000px;padding:4px max(12px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));align-content:start}
+ body[data-screen=player] .player-screen>*{min-width:0;margin:0}
+ body[data-screen=player] .player-head{grid-column:1;grid-row:1}
+ body[data-screen=player] .player-head h1{font-size:1.6rem;margin:0}
+ body[data-screen=player] .player-head p{font-size:.72rem;line-height:1.1;margin:0}
+ body[data-screen=player] .player-world{grid-column:1;grid-row:2;height:105px}
+ body[data-screen=player] .player-preview{grid-column:1;grid-row:3;padding:2px}
+ body[data-screen=player] .player-preview img{display:none}
+ body[data-screen=player] .player-preview>div{font-size:.68rem;line-height:1.1;gap:2px}
+ body[data-screen=player] .player-timer{grid-column:2;grid-row:1;min-height:44px;padding:2px 8px}
+ body[data-screen=player] .player-timer strong{font-size:2rem}
+ body[data-screen=player] .move-grid{grid-column:2;grid-row:2 / 4;gap:6px}
+ body[data-screen=player] .move{min-height:44px;padding:4px 6px;gap:2px}
+ body[data-screen=player] .move-icon{display:none}
+ body[data-screen=player] .move strong{font-size:1rem;line-height:1.1}
+ body[data-screen=player] .move small{font-size:.7rem;line-height:1.1}
+ body[data-screen=player] #player-reactions{grid-column:1 / -1;grid-row:4}
+ body[data-screen=player] .vote-feedback,body[data-screen=player] .player-note{grid-row:5;font-size:.68rem;line-height:1.15}
+}
+
 /* KO is a local presentation overlay, not a new game state. */
 .host-bar #skip-ko[hidden]{display:none!important}
 .host-bar #skip-ko{background:#b9e2ba;color:#071b15;border-radius:5px;padding-inline:12px;min-height:36px}
@@ -526,3 +549,9 @@ body[data-screen=battle] #host-reactions{flex:none;z-index:6;min-height:48px;pad
 
 body[data-screen=battle] .world-action-label.win-siuuu,.player-world .world-action-label.win-siuuu{left:50%;top:32%;bottom:auto;transform:translate(-50%,-50%) rotate(-5deg);background:transparent;color:#ffed9b;text-shadow:0 4px #102c27,0 0 17px #ec943d;font:italic 900 clamp(2.7rem,9vw,6rem)/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;pointer-events:none}
 @media(max-width:760px){.world-action-label.win-siuuu{top:34%;font-size:clamp(2.4rem,11vw,4.5rem)}.player-world .world-action-label.win-siuuu{left:var(--win-label-left,50%);top:21%;font-size:clamp(2rem,9vw,3.2rem)}}
+/* Camera-tracked pixel contact cues sit above the world, below combat HUD. */
+.battle-pixel-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;image-rendering:pixelated;display:block}
+
+/* Contact shake moves only the bounded scene layers, never controls or health text. */
+.battle-world-canvas,.battle-pixel-canvas{transform:translate(var(--battle-hit-x,0px),var(--battle-hit-y,0px))}
+@media(prefers-reduced-motion:reduce){.battle-world-canvas,.battle-pixel-canvas{transform:none}}

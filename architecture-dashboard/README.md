@@ -2,7 +2,7 @@
 
 **Published:** https://afp.mclement.ch/graphs (redirects to `/graphs/`), linked from the [main project hub](https://afp.mclement.ch/). See [deployment and verification](deploy/README.md).
 
-The [interactive infrastructure map](https://afp.mclement.ch/graphs/infrastructure) shows twelve distinct 3D logical components around one physical laptop. Click a transparent name or its model to open a compact bubble with its role and incoming/outgoing connections; click again, use the close button, press Escape or click outside to dismiss. Search and select every component from the collapsible accessible list if WebGL is unavailable. It is a dated snapshot, not live health; the released assets are preserved here without activating unfinished requirements work.
+The [interactive infrastructure map](https://afp.mclement.ch/graphs/infrastructure) shows twelve distinct 3D logical components around one physical laptop. Click a transparent name or its model to open details with its role and incoming/outgoing connections (an anchored bubble on desktop, a full-width panel below the scene on phones); click again, use the close button, press Escape or click outside to dismiss. Search and select every component from the collapsible accessible list if WebGL is unavailable. It is a dated snapshot, not live health; the released assets are preserved here without activating unfinished requirements work.
 
 Six source-backed views: repository overview, corrected three-mode battle flow, independent AI usage dashboard, and UML component, sequence and class/object diagrams. The three original views retain Graphviz layout; each UML preview and editable draw.io page share one semantic scene. This is code architecture, **not** runtime monitoring.
 
@@ -141,3 +141,12 @@ The builder's actual browser screenshot attempt was blocked by browser navigatio
 The first integration commit records the minimal existing released explorer baseline (December 1 sources, fixed infrastructure assets, pinned packages and MIT vendor licenses); the second adds this UML extension. No unfinished requirements scaffold, deployment configuration, generated artifacts or gameplay changes are included. Presentation methods and the onPresent/onComplete flow are selected from parsed checkout evidence: committed gameplay completes visible HP at onComplete; checkouts with the actual impact method and onPresent call show contact-time HP instead. Both forms have regression coverage.
 
 Optional browser verifier: install Playwright separately, or set PLAYWRIGHT_MODULE to its module entry. CHROMIUM_EXECUTABLE optionally selects its browser binary. For local font interception set HUB_ASSETS_DIR to the existing hub assets directory; EVIDENCE_DIR selects private output. LIVE_URL checks public delivery without local font interception. No workstation paths are embedded.
+
+
+## Six-view audit · 2026-12-07
+
+All six views include five teaching points with explicit limits. Corrections distinguish group cutoff from immediate direct-move deadlines; stored usage backups from live calls; optional skill-read evidence from execution; Arena's changed return from server-owned broadcast; and real classes from conceptual records. Component interfaces now assemble correctly, and ownership labels avoid connectors and each other. Missing operations/unverified callbacks are omitted.
+
+Original flow arrows link parsed definitions and retain identity when another arrow disappears. Native Graphviz cells retain precise positions and boundary ports; UML SVG/native scenes remain equivalent. No scanner/security boundary, dependency, game source or runtime data access changed.
+
+Final local architecture suite: **65/65 passed**. Graph browser checks: **34/34**; infrastructure checks: **10/10**, including five widths and responsive detail docking. All six diagrams and desktop/mobile infrastructure screenshots were inspected; no evident clipping or unintended overlap remains in those captures. Native exports: zero errors; only the 17 documented intentional component-symbol warnings remain. Native-editor interaction and public deployment are not verified by this audit. See the [source evidence and before/after ledger](../docs/architecture-dashboard.md#six-view-source-and-notation-audit--2026-12-07).

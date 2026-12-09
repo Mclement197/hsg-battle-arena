@@ -77,18 +77,48 @@ for view in model['views']:
         for node in graph['nodes']:
             source = next(n for n in model['nodes'] if n['id'] == node['id'])
             node['link'] = '../../' + source['provenance']['path']
-        height, positions, edges = 0, {}, {}
+        height, width, positions, edges = 0, 0, {}, {}
         for line in payload['plain'][view['id']].splitlines():
             tokens = shlex.split(line)
             if not tokens:
                 continue
             if tokens[0] == 'graph':
-                height = float(tokens[3])
+                width, height = float(tokens[2]), float(tokens[3])
             elif tokens[0] == 'node':
                 positions[tokens[1]] = (float(tokens[2]), float(tokens[3]))
             elif tokens[0] == 'edge':
                 edges[(tokens[1], tokens[2])] = [(float(tokens[4 + 2 * i]), float(tokens[5 + 2 * i])) for i in range(int(tokens[3]))]
         page = ET.fromstring(wrap_page(page_cells(graph, height, positions, edges), page_id=view['id'], name=view['name']))
+        # The reused writer snaps to a 10 px grid and reconnects at node centres.
+        # For a shared Graphviz layout those changes can introduce crossings
+        # absent in the SVG. Keep its native cells, but retain exact geometry
+        # and pin the original boundary ports instead of re-routing the edges.
+        cells = {c.get('id') or parent.get('id'): c
+                 for parent in page.iter() for c in list(parent) if c.tag == 'mxCell'}
+        rects = {}
+        for node in graph['nodes']:
+            xc, yc = positions[node['id']]
+            w, h = node['width'], node['height']
+            x, y = max(0, xc * 72 - w / 2), max(0, (height - yc) * 72 - h / 2)
+            rects[node['id']] = (x, y, w, h)
+            geo = cells[node['id']].find('mxGeometry')
+            geo.set('x', str(x)); geo.set('y', str(y))
+        for i, edge in enumerate(graph['edges']):
+            cell = cells['e' + str(i)]
+            points = [(x * 72, (height - y) * 72) for x, y in edges[(edge['source'], edge['target'])]]
+            for end, point in [('source', points[0]), ('target', points[-1])]:
+                x, y, w, h = rects[edge[end]]
+                vx, vy = point[0] - (x + w/2), point[1] - (y + h/2)
+                scale = max(abs(vx)/(w/2), abs(vy)/(h/2)) or 1
+                fx, fy = .5 + vx/(w*scale), .5 + vy/(h*scale)
+                prefix = 'exit' if end == 'source' else 'entry'
+                cell.set('style', cell.get('style') + prefix + 'X=' + str(fx) + ';' + prefix + 'Y=' + str(fy) + ';' + prefix + 'Perimeter=0;')
+            geo = cell.find('mxGeometry')
+            for child in list(geo): geo.remove(child)
+            waypoints = ET.SubElement(geo, 'Array', {'as': 'points'})
+            for x, y in points[1:-1]: ET.SubElement(waypoints, 'mxPoint', {'x': str(x), 'y': str(y)})
+        page.find('mxGraphModel').set('pageWidth', str(max(850, int(width * 72 + 36))))
+        page.find('mxGraphModel').set('pageHeight', str(max(1100, int(height * 72 + 36))))
         _annotate_page(page, model, selected=view['nodes'])
         for cell in page.iter('mxCell'):
             eid = cell.get('data-model-id')

@@ -1,0 +1,25 @@
+title = "HSG bounded secrets policy"
+[extend]
+useDefault = true
+
+# Semantic browser-exposure checks, not duplicate provider token patterns.
+# KEY/API_KEY alone is not dangerous: Firebase and publishable keys exist.
+[[rules]]
+id = "client-public-secret"
+description = "Sensitive credential configuration exposed through a browser-public environment prefix"
+regex = '''(?m)(?:(?:process\.env\.|import\.meta\.env\.)(?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_)[A-Z0-9_]*(?:SECRET|PASSWORD|PRIVATE_KEY|SERVICE_ROLE|ACCESS_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY)[A-Z0-9_]*|(?:^|[\s"'])(?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_)[A-Z0-9_]*(?:SECRET|PASSWORD|PRIVATE_KEY|SERVICE_ROLE|ACCESS_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY)[A-Z0-9_]*["']?[ \t]*[=:][ \t]*["']?[^\s"';,#}{]+)'''
+keywords = ["next_public_", "vite_", "expo_public_", "react_app_"]
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = ['''(?i)[=:][ \t]*["']?(?:<[^>]+>|\$\{[^}]+\}|replace[_-]?me|your[_-][a-z0-9_-]+|example|placeholder|changeme|null|undefined)["']?$''']
+
+# The upstream generic rule excludes URL punctuation. Keep provider detection
+# upstream; add only credential-bearing database URL coverage.
+[[rules]]
+id = "database-credential-url"
+description = "Database connection URL containing a password"
+regex = '''(?i)\b(?:(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|mssql)://[^\s:/@"']+|rediss?://[^\s:/@"']*):[^\s/@"']+@[^\s/"']+'''
+keywords = ["postgres", "mysql", "mariadb", "mongodb", "mssql", "redis"]
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = ['''(?i)://[^:]*:(?:<[^>]+>|\$\{[^}]+\}|replace[_-]?me|your[_-][a-z0-9_-]+|example|placeholder|changeme)@''']

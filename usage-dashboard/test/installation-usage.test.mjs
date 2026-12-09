@@ -48,6 +48,17 @@ test('unknown prices and partial refreshing rollups remain honest; stale reports
   r.cacheStatus.refreshedAt=now.getTime()-900001;assert.throws(()=>installationSnapshot(r,range,now),e=>e.code==='INSTALLATION_USAGE_PENDING');
   const empty=report();empty.daily=[];empty.totals=totals(0);assert.deepEqual(installationSnapshot(empty,range,now).daily,[]);
 });
+test('incomplete authority retains its exact known subtotal through public projection', () => {
+  const r=report(); r.daily[0].totalCost=665.22450289; r.daily[0].missingCostEntries=13;
+  r.totals.totalCost=r.daily[0].totalCost+r.daily[1].totalCost; r.totals.missingCostEntries=13;
+  const s=installationSnapshot(r,range,now);
+  assert.equal(s.daily[0].knownCostUsd,665.22450289);
+  assert.equal(s.daily[0].missingCostEntries,13); assert.equal(s.daily[0].costUsd,null);
+  const p=publicSnapshot(JSON.parse(JSON.stringify(s)));
+  assert.equal(p.daily[0].knownCostUsd,665.22450289); assert.equal(p.daily[0].missingCostEntries,13);
+  assert.equal(p.daily[0].costUsd,null); assert.deepEqual(publicSnapshot(p),p);
+});
+
 test('denied aggregate reporting never falls back or overwrites the production snapshot',async()=>{
   let calls=0,writes=0;
   await assert.rejects(run(config,{now,rpc:async(method)=>{calls++;assert.equal(method,'usage.cost');throw new Error('FORBIDDEN');},writeSnapshot:async()=>{writes++;}}),/FORBIDDEN/);

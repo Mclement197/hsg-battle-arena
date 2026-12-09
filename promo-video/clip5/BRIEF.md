@@ -1,0 +1,4 @@
+# Clip5 — RANKED / THE NEXT CHALLENGE
+User-requested rendered review draft only, no Clip6/master. 1920×1080/30fps/150frames/5s, original144BPM music global20–25s. VO: “The next challenge? Ranked.” Same local Kokoro am_michael speed1.1.
+0–.8: Clip4 vertical beam resolves original abstract competitive emblem; RANKED + readable CONCEPT PREVIEW. .8–2: animated original Luca / Bad Teacher native rigs in dramatic split faceoff on simplified arena silhouette. 2–3.3: chalk raised / pen poised / fighters square up. 3.3–4.3: rising camera treatment toward emblem, WHO WILL RISE? 4.3–5: six colored shards set up finale without producing it. Qualifier stays visible throughout. No rank badge/UI/matchmaking/rank points/leaderboard/release commitment.
+Sources: original Blender file ../../game/art/characters/v2/hsg-characters-v2.blend, read-only. All writes confined to promo-video. Existing approved files frozen, save approval tracker.

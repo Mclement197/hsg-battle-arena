@@ -1,0 +1,6 @@
+# 50sec master / exact authoring
+Use timing-manifest.json for all numeric frame ranges/source ranges and text holds.
+Frame ranges half-open,30fps; six primary sections0–350,350–600,600–850,850–1100,1100–1300,1300–1500. Stable endcard1365–1500.
+Preserve visual identity: original stylized native models, approved native Mensa/Library/Trischli; embedded DejaVu condensed; ivory#f3f1e4,green#b8e574,charcoal#101c19; AgX warm key/cyan fill/green rim. Exact user-approved native geometry, no stock replacement people or cafeteria. BANNED: new availability/progression claims, coming soon, low-pitch slow speech, stretched mixed clips, long frozen impacts, new game assets, paid generation.
+Named names1.2sec except Assessie1.7sec. Native six hero shots36unique newly-renderedframes each (hoodie modest isolated0.706rate), real advancing bones/camera. Mode cards2sec, permanent mode identity thereafter. Battle exchanges partition anticipation/contact/recovery; contacts1x. Final callbacks0.4sec remain recognisable accents, not new reading. CTA4.5sec.
+Rapid ivory editorial wipes span0.2sec centered across each section boundary; no fade-to-black or audio duplication. Approved abstract Ranked emblem/colored shards retained and re-timed separately; CONCEPT PREVIEW remains6.6667sec, then again4.5sec endcard.

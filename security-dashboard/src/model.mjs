@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {schedulingSnapshot} from './scheduling.mjs';
+import {publicIncidentReport} from './reports.mjs';
 export const COMPONENTS = ['game','usage','architecture','security','runtime','monitoring'];
 export const SEVERITIES = ['critical','high','medium','low','info'];
 export const SCANNER_MANIFEST = {version:'1.0.0',sources:[
@@ -21,6 +22,32 @@ export const REMEDIATIONS = {
 };
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export function fingerprint(f) { return digest([f.source,f.kind,f.component,f.key]); }
+// Canonical secret keys always include the observed source span, never a value.
+// One-time migration retains a legacy line-bucket ID/key and all report/run
+// references. Its private alias binds to the lowest currently observed span;
+// historical line-only records cannot establish which credential they meant.
+function secretIdentityMigration(incidents,findings,runId) {
+ const selected=findings.filter(f=>f.source==='secrets'&&f.kind==='secret'&&f.evidence?.identityVersion===2);
+ const replacements=new Map(),claimed=new Set();
+ for(const f of selected.sort((a,b)=>a.evidence.file.localeCompare(b.evidence.file)||a.evidence.rule.localeCompare(b.evidence.rule)||a.evidence.line-b.evidence.line||a.evidence.column-b.evidence.column)) {
+  const e=f.evidence;
+  if(f.key!==digest([e.file,e.rule,String(e.line),e.column,e.endLine,e.endColumn]))throw new Error('Invalid secret occurrence identity');
+  const sameSource=i=>i.source===f.source&&i.kind===f.kind&&i.component===f.component;
+  let matches=incidents.filter(i=>sameSource(i)&&(i.key===f.key||i.secretIdentityKey===f.key));
+  let migrated=false;
+  if(!matches.length){
+   const legacy=digest([e.file,e.rule,String(e.line)]);
+   matches=incidents.filter(i=>sameSource(i)&&i.key===legacy&&!i.secretIdentityKey&&i.evidence?.identityVersion!==2&&!claimed.has(i.id));
+   migrated=matches.length>0;
+  }
+  if(matches.length>1)throw new Error('Ambiguous secret occurrence identity');
+  if(matches.length){
+   const item=matches[0];if(claimed.has(item.id))throw new Error('Conflicting secret occurrence identity');claimed.add(item.id);
+   replacements.set(f,{...f,key:item.key,secretIdentityKey:f.key,...(migrated?{identityMigration:{version:2,from:'legacy-line-bucket',runId,selection:'lowest observed span; historical credential identity unknown'}}:{})});
+  }
+ }
+ return findings.map(f=>replacements.get(f)||f);
+}
 export function reconcile(previous, run) {
  const state = structuredClone(previous || {incidents:[], runs:[]});
  if(state.runs.some(r=>r.id===run.id))return {state,observations:[],events:[],duplicate:true};
@@ -31,7 +58,7 @@ export function reconcile(previous, run) {
   const id=fingerprint(f),prior=findings.get(id);
   if(!prior||rank(f.severity)<rank(prior.severity))findings.set(id,f);
  }
- run={...run,findings:[...findings.values()]};
+ run={...run,findings:secretIdentityMigration(state.incidents,[...findings.values()],run.id)};
  const observations = [], events = [];
  const complete = new Set(SCANNER_MANIFEST.sources.filter(e=>run.scans.filter(s=>s.id===e.id).length===1&&run.scans.some(s=>s.id===e.id&&s.category===e.category&&s.status==='ok')).map(s=>s.id));
  const observed = new Set();
@@ -78,6 +105,13 @@ export function score(state, now=Date.now()) {
  }
  return {value:Math.round(total*freshness),confidence:known,freshness:!hasTime?'unknown':age>7*864e5?'expired':age>48*36e5?'stale':'fresh',ageHours:Number.isFinite(age)?Math.round(age/36e5):null,dimensions,rubric:RUBRIC};
 }
+export function recordRunAssessment(state){
+ const run=state.latestRun;
+ if(!run||!Number.isFinite(Date.parse(run.finishedAt)))throw new Error('Invalid assessment run');
+ const measured=score(state,Date.parse(run.finishedAt));
+ run.assessment={rubricVersion:measured.rubric.version,at:new Date(run.finishedAt).toISOString(),value:measured.value,confidence:measured.confidence};
+ return run.assessment;
+}
 const iso = v => typeof v==='string' && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
 const num = v => typeof v==='number' && Number.isFinite(v) && v>=0 ? v : null;
 const pct = v => num(v)!==null && v<=100 ? v : null;
@@ -105,6 +139,7 @@ export function publicSnapshot(state, now=Date.now(), schedulerMetadata=null) {
    component:COMPONENTS.includes(i.component)?i.component:'monitoring',source:safeSource(i.source),
    firstSeen:iso(i.firstSeen),lastSeen:iso(i.lastSeen),resolvedAt:iso(i.resolvedAt),lastRunId:opaque(i.lastRunId),observationCount:num(i.observationCount),
    verification:i.kind==='history'?'historical verified remediation':i.status==='resolved'?'absence verified by completed scoped scan':'observed; private evidence restricted',
+   report:publicIncidentReport(i,state,SCANNER_MANIFEST.sources),
    cvss: pct(i.cvss)!==null && i.cvss<=10 ? i.cvss : null,
    cwe:Array.isArray(i.cwe)?i.cwe.filter(x=>/^CWE-[0-9]{1,5}$/.test(x)).slice(0,10):[],
    history:(i.history||[]).map(e=>({event:['new','changed','reopened','resolved','accepted-risk'].includes(e.event)?e.event:'changed',at:iso(e.at),runId:opaque(e.runId)})),
@@ -115,11 +150,11 @@ export function publicSnapshot(state, now=Date.now(), schedulerMetadata=null) {
  const coverage=inventory.some(s=>s.id==='coverage'&&s.status==='ok')?run?.metrics?.coverage:null;
  const tests=inventory.some(s=>s.id==='tests'&&s.status==='ok')?run?.metrics?.tests:null;
  const assessment=score(state,now);
- return {schemaVersion:1,generatedAt:new Date(now).toISOString(),scope:{repository:'HSG Battle Arena',components:['game','usage','architecture','security'],runtime:'Local OpenClaw configuration and connector version only',branch:['main','animation/grounded-move-polish'].includes(run?.branch)?run.branch:'local working branch (name restricted)',commit:typeof run?.commit==='string' && /^[a-f0-9]{40}$/.test(run.commit)?run.commit:null,dirty:typeof run?.dirty==='boolean'?run.dirty:null,sourceCoverage:'Four app working directories; excludes Git history, ignored, vendor, assets, art, evidence, generated graph and >1MiB files',testScope:'Security dashboard unit and HTTP tests only; not repository-wide coverage'},
+ return {schemaVersion:1,generatedAt:new Date(now).toISOString(),scope:{repository:'HSG Battle Arena',components:['game','usage','architecture','security'],runtime:'Local OpenClaw configuration and connector version only',branch:['main','animation/grounded-move-polish'].includes(run?.branch)?run.branch:'local working branch (name restricted)',commit:typeof run?.commit==='string' && /^[a-f0-9]{40}$/.test(run.commit)?run.commit:null,dirty:typeof run?.dirty==='boolean'?run.dirty:null,sourceCoverage:'SAST: four app working directories. Secrets policy v2: app, root, docs and workflow text plus ignored dotenv/key files; older runs retain their prior bounded scope. Excludes Git history, other ignored files, vendor/assets/art/evidence/generated graph and >1MiB files',testScope:'Security dashboard unit and HTTP tests only; not repository-wide coverage'},
  scheduling:schedulingSnapshot(schedulerMetadata,now),
  run:run?{id:opaque(run.id),startedAt:iso(run.startedAt),finishedAt:iso(run.finishedAt),status:inventory.every(s=>s.status==='ok')&&assessment.confidence===100?'complete':'degraded',mode:['incremental','full'].includes(run.mode)?run.mode:'full'}:null,
  scannerManifest:{version:SCANNER_MANIFEST.version,expectedCount:SCANNER_MANIFEST.sources.length,reportedCount:run?.scans.length??0,completedCount:inventory.filter(s=>s.status==='ok').length,missingCount:run?SCANNER_MANIFEST.sources.length-run.scans.length:SCANNER_MANIFEST.sources.length,sources:SCANNER_MANIFEST.sources.map(s=>({source:s.id,category:s.category}))},
- score:assessment,metrics:{sast:{ruleCount:10,scannedFiles:num(run?.sastScope?.files),parseOrScanErrors:num(run?.sastScope?.errors),initialParseErrors:Array.isArray(run?.sastScope?.initialErrors)?run.sastScope.initialErrors.length:null,compatibilityRepairedFiles:Array.isArray(run?.sastScope?.compatibility)?run.sastScope.compatibility.filter(c=>c.verified===true).length:null},secrets:{scannedFiles:num(run?.secretScope?.files),scannedBytes:num(run?.secretScope?.bytes)},connector:run?.connector?{installed:/^\d{4}\.\d{1,2}\.\d+$/.test(run.connector.installed)?run.connector.installed:null,running:/^\d{4}\.\d{1,2}\.\d+$/.test(run.connector.running)?run.connector.running:null,vendorMinimum:'2026.10.2',source:'Reviewed vendor minimum for the October 2026 certificate-trust incident; not a live advisory feed'}:null,dependencies:{knownCVEs:null,source:'npm advisory feed; CVE identifiers are not supplied consistently, so CVE-specific total is N/A'},coverage:coverage?{lines:pct(coverage.lines),branches:pct(coverage.branches),functions:pct(coverage.functions),statements:null,source:'Node.js V8 test coverage / LCOV; security-dashboard/src ONLY'}:null,tests:tests?{passed:num(tests.passed),failed:num(tests.failed),skipped:num(tests.skipped),passPercent:pct(tests.passPercent)}:null},scans,incidents,
+ score:assessment,metrics:{sast:{ruleCount:10,scannedFiles:num(run?.sastScope?.files),parseOrScanErrors:num(run?.sastScope?.errors),initialParseErrors:Array.isArray(run?.sastScope?.initialErrors)?run.sastScope.initialErrors.length:null,compatibilityRepairedFiles:Array.isArray(run?.sastScope?.compatibility)?run.sastScope.compatibility.filter(c=>c.verified===true).length:null},secrets:{scannedFiles:inventory.some(s=>s.id==='secrets'&&s.status==='ok')?num(run?.secretScope?.files):null,scannedBytes:inventory.some(s=>s.id==='secrets'&&s.status==='ok')?num(run?.secretScope?.bytes):null,policyVersion:num(run?.secretScope?.policyVersion),environmentFiles:num(run?.secretScope?.environmentFiles),ignoredCredentialFiles:num(run?.secretScope?.ignoredCredentialFiles),excludedOversize:num(run?.secretScope?.excludedOversize),excludedBinary:num(run?.secretScope?.excludedBinary)},connector:run?.connector?{installed:/^\d{4}\.\d{1,2}\.\d+$/.test(run.connector.installed)?run.connector.installed:null,running:/^\d{4}\.\d{1,2}\.\d+$/.test(run.connector.running)?run.connector.running:null,vendorMinimum:'2026.10.2',source:'Reviewed vendor minimum for the October 2026 certificate-trust incident; not a live advisory feed'}:null,dependencies:{knownCVEs:null,source:'npm advisory feed; CVE identifiers are not supplied consistently, so CVE-specific total is N/A'},coverage:coverage?{lines:pct(coverage.lines),branches:pct(coverage.branches),functions:pct(coverage.functions),statements:null,source:'Node.js V8 test coverage / LCOV; security-dashboard/src ONLY'}:null,tests:tests?{passed:num(tests.passed),failed:num(tests.failed),skipped:num(tests.skipped),passPercent:pct(tests.passPercent)}:null},scans,incidents,
  counts:Object.fromEntries(SEVERITIES.map(s=>[s,incidents.filter(i=>i.severity===s && i.status!=='resolved').length])),
  limits:['Not a certification or exploitation assessment.','Coverage is code quality evidence, not a security guarantee.','Missing or failed scanners contribute zero; confidence is available rubric weight.','SAST uses ten pinned maintained JavaScript rules, not comprehensive vulnerability detection.','Parser compatibility uses AST-verified scanner-only copies; static import attributes remain visible as comments, not runtime import-policy analysis.','Public reports intentionally omit secret values, source text, private paths and exploit details.'],
  };

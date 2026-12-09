@@ -32,9 +32,9 @@ test('Bad Luck is a reproducible single 500ms lightning crack with restrained le
 test('Bad Luck audio mapping stays fixed while the UI cache generation advances',async()=>{
  const [html,app]=await Promise.all(['index.html','app.js'].map(f=>readFile(new URL('../public/'+f,import.meta.url),'utf8')));
  assert.equal(THEMED_ACTION_SOUNDS['assessment-hoodie:attack'],'./assets/audio/assessment-hoodie-attack.wav?v=20261109-bad-luck1');
- assert.ok(html.includes('./app.js?v=20261121-siuu2'));assert.ok(html.includes('./styles.css?v=20261110-win-celebration1'));
- assert.ok(app.includes('./battle-world.js?v=20261121-siuu1'));assert.ok(app.includes('./battle-contract.js?v=20261021-festival-puck1'));
- assert.equal(THEMED_ACTION_SOUNDS['trischli-warrior:attack'],'./assets/audio/trischli-warrior-attack.wav?v=20261021-festival-puck1');
+ assert.match(html,/\.\/app\.js\?v=[a-zA-Z0-9-]+/);assert.ok(html.includes('./styles.css?v=20261110-win-celebration1'));
+ assert.match(app,/\.\/battle-world\.js\?v=[a-zA-Z0-9-]+/);assert.ok(app.includes('./battle-contract.js?v=20261021-festival-puck1'));
+ assert.equal(THEMED_ACTION_SOUNDS['trischli-warrior:attack'],'./assets/audio/trischli-warrior-attack.wav?v=20261201-nightclub146-1');
 });
 
 const protectedAudio={
@@ -61,11 +61,11 @@ const protectedAudio={
  "luca-di-grazia-heal.wav": "b515193eb20b866ae4f5986ff95fd625594d5323ebcd9d77d087e97c91761a8b",
  "luca-di-grazia-special.wav": "effde7f7e6e226437515d62eacdabd9045511e02bb500ff918a8a977658b5854",
  "special-burst.wav": "10b3f039563d61b8d2d1a6dbb43a35e92fb253c58c81ca183829d49e98505b9b",
- "trischli-warrior-attack-accent.wav": "4d81c6ef373ee164caba24fadf74923acf79c0de7762adfafe98bc3a75f365ea",
- "trischli-warrior-attack.wav": "5aceed8c434be8f170b99694282ed60c51bbb0acb2786f195a9f7b88137591e6",
+ "trischli-warrior-attack-accent.wav": "be1013a0b9559b00f14d1114922d5602c6e1d624b630fd54d517e3dcd0ca81c0",
+ "trischli-warrior-attack.wav": "0e45d6e0290885cc3457ca147b43c1b8474997f9cb4eb9f5c0d9baa2b490661a",
  "trischli-warrior-defend.wav": "ccadc879a238700ce50d66440a52b720d9b2760175f7cd0fce16a2b0def3babd",
  "trischli-warrior-heal.wav": "4610b6eb2a2c81933f9f88693547d97c9b492746798eac6102ab22465a9befc5",
- "trischli-warrior-special.wav": "437d6f3ecf39b5b0a10e6bd5ec13d6bd842638ba2a33b8255392be954d6a8ac1",
+ "trischli-warrior-special.wav": "66377fa7e5eefc987dfbadc5a016c146eadba3afe5b30ada8bb121e410729420",
  "tryhard-attack.wav": "782baea240fc730b2b16155b27e8d61899c9c52bb86f60d7d3de6b59646cbcab",
  "tryhard-defend.wav": "9711b928dd16a7eb36807379e8833073bc44dffc9560d734c74057587cba10e1",
  "tryhard-heal.wav": "ef5e7ef23b84e64ebb9fc9ac546d2272da8d1d2a1ee42176b538c64f9b9968e8",

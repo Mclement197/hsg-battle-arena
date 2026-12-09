@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="architecture-base-path" content="{{BASE_PATH}}">
   <title>Architecture graphs — AFP</title>
-  <link rel="icon" href="/hub-assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" type="image/png" sizes="32x32" href="/hub-assets/favicon-graphs-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/hub-assets/favicon-graphs.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/hub-assets/favicon-graphs-180.png">
   <link rel="stylesheet" href="{{BASE_PATH}}/styles.css">
   <script src="{{BASE_PATH}}/app.js" defer></script>
 </head>
@@ -40,12 +42,13 @@
             <h2 id="diagram-heading">Architecture map</h2>
             <div class="actions">
               <button id="regenerate" type="button">Regenerate</button>
-              <div class="scale-control"><label for="zoom">Scale</label><select id="zoom"><option value="fit">Fit width</option><option value="100">100%</option><option value="125">125%</option><option value="200">200%</option></select></div>
+              <div class="scale-control"><label for="zoom">Scale</label><select id="zoom" aria-describedby="scale-help"><option value="fit">Fit width</option><option value="100">100%</option><option value="125">125%</option><option value="200">200%</option></select></div>
               <a class="export-link" id="download" href="{{BASE_PATH}}/diagrams/overview.drawio" download>Editable .drawio</a>
               <a class="export-link" id="svg-download" href="{{BASE_PATH}}/diagrams/overview.svg" download>SVG</a>
             </div>
           </div>
           <div class="canvas fit" id="canvas" tabindex="0" aria-label="Architecture diagram. Scroll for large views." aria-describedby="diagram-caption"><img id="diagram" src="{{BASE_PATH}}/diagrams/overview.svg" alt="Architecture map. A text explanation of every component follows." hidden></div>
+          <p class="caption" id="scale-help">Fit width shows the overview. Choose 100% or larger to read small labels, then scroll inside the diagram.</p>
           <p class="caption" id="diagram-caption">Flow arrows are authored interpretations. Source links and extracted imports below are the evidence. Scroll the canvas for large views.</p>
         </section>
         <section class="explanation" aria-labelledby="evidence-heading">
@@ -53,9 +56,12 @@
           <p id="evidence-intro">Each component is linked to local extracted metadata. These links never expose raw source.</p>
           <section id="modes-section" class="presentation-points" aria-labelledby="modes-heading" hidden><h3 id="modes-heading">Three game modes</h3><ul id="modes-list"></ul></section>
           <section id="presentation-section" class="presentation-points" aria-labelledby="presentation-heading" hidden><h3 id="presentation-heading">Five presentation points</h3><ol id="presentation-points"></ol></section>
-          <ol id="steps"></ol>
         </section>
       </div>
+      <details class="component-evidence">
+        <summary>Components &amp; source evidence<span>Plain-language descriptions and source references for every item in this view.</span></summary>
+        <ol id="steps"></ol>
+      </details>
       <section class="facts" id="rules-section" hidden><h2>Extracted battle rules</h2><p id="rules-note"></p><dl id="rules"></dl></section>
       <section class="inventory" aria-labelledby="inventory-heading">
         <details class="inventory-disclosure">
